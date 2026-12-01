@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.35.0
+// @version      1.36.0
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/search*
 // @match        *://www.tw.coupang.com/categories/*
@@ -20,14 +20,14 @@
 
 (() => {
   // 1.34.4 最早的診斷：腳本一開始跑就先回報一聲，之後中途壞掉也會把錯誤送出去（不含搜尋字、同步頻道）
-  const EARLY = (ev, x) => { try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.35.0', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
-  EARLY('start');
+  const EARLY = (ev, x) => { try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.36.0', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
   try {
   // ================= 設定與儲存 =================
   // 設定：工具列「設定」修改，存在 localStorage cp30cfg
-  const DEF = { zhe: 3, sec: 8, secMax: 15, max: 30, rocket: true };   // 幾折以下、每頁停最少／最多幾秒（亂數）、一次最多翻幾頁、自動勾火箭速配
+  const DEF = { zhe: 3, zheMax: 5, sec: 8, secMax: 15, max: 30, rocket: true };   // 幾折以下、每頁停最少／最多幾秒（亂數）、一次最多翻幾頁、自動勾火箭速配
   const cfg = (() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem('cp30cfg') || '{}') }; } catch (e) { return { ...DEF }; } })();
   // 1.17.0 放慢：以前存的設定比新預設快，就調成新預設一次（之後自己改的照用）
   try {
@@ -101,7 +101,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.35.0';
+  const VER = '1.36.0';
   // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
   if (window.__cp30loader && !window.__cp30handoff) {
     try {
@@ -145,7 +145,7 @@
   };
   const slim = x => ({ name: (x.name || '').slice(0, 60), o: x.o, p: x.p, img: x.img, kw: x.kw, url: x.url });
   const syncApply = ev => {
-    if (!ev || ev.d === DEV || !Array.isArray(ev.x) && ev.t !== 'kw' && ev.t !== 'done') return;
+    if (!ev || ev.d === DEV || !Array.isArray(ev.x) && ev.t !== 'kw' && ev.t !== 'done' && ev.t !== 'zhe') return;
     const l = loadList(), g = loadGone();
     if (ev.t === 'add') {
       const at = new Set(l.map(y => key(y.url))); let add = 0;
@@ -170,6 +170,8 @@
       if (ev._t) kwSeen(ev.kw, ev._t);
       // 多台分工：別台今天開始搜這個字了，這台就跳過（記進今天搜過）
       if (ev.day === today() && !doneToday(ev.kw)) { markDone(ev.kw); log('同步：' + ev.d + ' 在搜「' + ev.kw + '」，這台跳過'); }
+    } else if (ev.t === 'zhe' && +ev.min > 0 && +ev.max >= +ev.min) {   // 別台改了折數範圍：這台也一起改
+      const c = { ...cfg, zhe: +ev.min, zheMax: +ev.max }; ls.set('cp30cfg', c); ls.set('cp30relax', null); log('同步：' + ev.d + ' 把折數改成 ' + ev.min + '～' + ev.max + ' 折');
     } else if (ev.t === 'kw' && typeof ev.kw === 'string') {
       lsStr.set('cp30kw', ev.kw); ls.set('cp30kwsync', ev.kw); log('同步：' + ev.d + ' 改了排隊清單');
     }
@@ -229,20 +231,20 @@
   }
   // 自己在酷澎搜過的字，自動加到排隊清單最後面（已經有的不重複加）
   if (Q && !kwList().includes(Q)) setKw([...kwLines(), Q].join('\n'));
-  // 1.35.0 自動放寬：今天用 3 折把清單每個字都搜過一輪、一樣都沒找到，就放寬到 4 折再搜一輪；還是沒有就放寬到 5 折（最多 5 折）。隔天回到設定的折數。
-  // cp30relax = { day, lv: 今天用幾折, t: 這個折數從什麼時候開始 }；字後面自己寫的折數（例如「衛生紙 5折」）不受影響
-  const relaxNow = () => { const r = ls.get('cp30relax', null); return r && r.day === today() ? r : { day: today(), lv: cfg.zhe, t: new Date().setHours(0, 0, 0, 0) }; };
-  const RELAX = relaxNow().lv > cfg.zhe ? relaxNow().lv : 0;
-  const ZHE = (kwLines().map(parseKw).find(x => x.name === Q && x.zhe) || {}).zhe || Math.max(cfg.zhe, RELAX);
+  // 1.36.0 折數循環（使用者要求）：設定「最低～最高幾折」，每天從最低開始；清單每個字都搜完一輪，就換下一個折數（+1），超過最高回到最低，一直循環。
+  // cp30relax = { day, lv: 這一輪用幾折, t: 這一輪從什麼時候開始 }；字後面自己寫的折數（例如「衛生紙 5折」）不受影響
+  const zMin = () => cfg.zhe, zMax = () => Math.max(cfg.zhe, cfg.zheMax || cfg.zhe);
+  const relaxNow = () => { const r = ls.get('cp30relax', null); return r && r.day === today() && r.lv >= zMin() && r.lv <= zMax() ? r : { day: today(), lv: zMin(), t: new Date().setHours(0, 0, 0, 0) }; };
+  const RELAX = relaxNow().lv;
+  const ZHE = (kwLines().map(parseKw).find(x => x.name === Q && x.zhe) || {}).zhe || RELAX;
   const maybeRelax = () => {
-    const r = relaxNow(); if (r.lv >= 5) return;
+    const r = relaxNow(); if (zMax() <= zMin()) return;
     const kws = kwList(); if (!kws.length) return;
     const m = ls.get('cp30kwt', {});
-    if (!kws.every(k => (m[k] || 0) >= r.t)) return;              // 這個折數還沒把每個字都搜過一輪
-    if (loadList().some(x => (x.t || 0) >= r.t)) return;          // 這一輪有找到（含別台同步過來的）
-    const lv = Math.min(5, Math.floor(r.lv) + 1);
+    if (!kws.every(k => (m[k] || 0) >= r.t)) return;              // 這一輪還沒把每個字都搜過
+    const lv = r.lv + 1 > zMax() ? zMin() : r.lv + 1;
     ls.set('cp30relax', { day: today(), lv, t: Date.now() });
-    log('今天 ' + r.lv + ' 折以下整輪都沒找到，放寬到 ' + lv + ' 折'); toast('今天 ' + r.lv + ' 折以下都沒找到，放寬到 ' + lv + ' 折再搜一輪');
+    log('這一輪 ' + r.lv + ' 折搜完了，下一輪用 ' + lv + ' 折'); toast('這一輪 ' + r.lv + ' 折搜完了，下一輪用 ' + lv + ' 折');
   };
   const T = ZHE / 10;
 
@@ -452,7 +454,7 @@
       if (pageDue) { txt = kwPart + '翻頁中 · 第 ' + c + ' 頁 · ' + fmt(pageDue - Date.now()) + '後下一頁'; fill = Math.min(1, Math.max(0, (Date.now() - pageStart) / (pageDue - pageStart))); }
       else txt = kwPart + '翻頁中 · 第 ' + c + ' 頁 · 準備中';
     } else { dot = C.gray; const st = ls.get('cp30stop', null); txt = '沒在找' + (st ? ' · ' + hhmm(st.t) + ' 停了：' + st.m : ''); }
-    if (RELAX) txt = '今天放寬到 ' + RELAX + ' 折 · ' + txt;
+    if (zMax() > zMin()) txt = '這輪 ' + RELAX + ' 折 · ' + txt;
     txt = 'v' + VER + ' · ' + MODEL + '（' + DEV.replace(/^(phone|pc)-/, '') + '）· ' + txt;   // 1.34.6／1.34.7：版本和裝置代號直接寫在工具列最外面（使用者要求，不用點設定）
     if (stText.textContent !== txt) { stText.textContent = txt; status.title = txt; }
     stDot.style.background = dot;
@@ -848,7 +850,7 @@
       inputs[k] = [i, min, max]; return i;
     };
     const right = (...xs) => { const s = el('span', 'display:flex;align-items:center;gap:6px;color:' + C.gray); xs.forEach(x => s.append(x)); return s; };
-    row('只看幾折以下').appendChild(right(numIn('zhe', 0.5, 9.9, 0.5), '折'));
+    row('折數（最低～最高，每輪換下一個）').appendChild(right(numIn('zhe', 0.5, 9.9, 0.5), '～', numIn('zheMax', 0.5, 9.9, 0.5), '折'));
     row('每頁停幾秒').appendChild(right(numIn('sec', 3, 120, 0.1), '～', numIn('secMax', 3, 300, 0.1), '秒'));
     row('一次最多翻').appendChild(right(numIn('max', 1, 200, 1), '頁'));
     const rr = row('自動勾「火箭速配」'); rr.style.cursor = 'pointer';
@@ -871,7 +873,7 @@
       if (open) lbox.textContent = ls.get('cp30log', []).slice().reverse().map(([t, m]) => new Date(t).toTimeString().slice(0, 8) + '  ' + m).join('\n') || '還沒有紀錄';
     };
     body.appendChild(lbox);
-    body.appendChild(el('div', 'color:#6c6c70;font-size:13px;padding-top:8px', '折數可用小數（例如 2.5）；每頁停的秒數在兩個數字之間隨機，最少 3 秒。'));
+    body.appendChild(el('div', 'color:#6c6c70;font-size:13px;padding-top:8px', '折數可用小數（例如 2.5）；最低和最高一樣就只用那個折數；每頁停的秒數在兩個數字之間隨機，最少 3 秒。'));
     const foot = el('div', 'display:flex;justify-content:space-between;gap:10px;margin-top:14px');
     const mk = (t, bg, fg) => { const b = el('button', 'flex:' + (bg === C.blue ? 2 : 1) + ';background:' + bg + ';color:' + fg + ';border:0;border-radius:10px;padding:11px 14px;font:600 15px ' + FONT + ';cursor:pointer', t); press(b); foot.appendChild(b); return b; };
     const reset = mk('恢復預設', '#f2f2f7', C.ink), save = mk('儲存並重新整理', C.blue, '#fff');
@@ -883,8 +885,10 @@
         if (!(v >= min && v <= max)) { i.style.borderColor = C.red; i.focus(); toast('這格要在 ' + min + '～' + max + ' 之間'); return; }
         c[k] = v;
       }
+      if (c.zheMax < c.zhe) { const i = inputs.zheMax[0]; i.style.borderColor = C.red; i.focus(); toast('最高折數不能比最低小'); return; }
       if (c.secMax < c.sec) { const i = inputs.secMax[0]; i.style.borderColor = C.red; i.focus(); toast('最多秒數不能比最少小'); return; }   // 最多不能比最少小
       ls.set('cp30cfg', c);
+      if (c.zhe !== cfg.zhe || c.zheMax !== cfg.zheMax) { syncSend({ t: 'zhe', min: c.zhe, max: c.zheMax }); ls.set('cp30relax', null); }   // 折數範圍改了：告訴別台和 Mac，這台從最低重新開始
       ss.set('cp30panel', null);
       location.reload();
     };
@@ -1083,7 +1087,9 @@
     // 排隊清單以手機為準：手機的跟上次送出的不一樣就送一次（第一次裝也會送），Mac 定期掃照這份搜
     const kwNow = lsStr.get('cp30kw');
     if (coarse && kwNow && ls.get('cp30kwsync', '') !== kwNow) { syncSend({ t: 'kw', kw: kwNow.slice(0, 3500) }); ls.set('cp30kwsync', kwNow); }
-    setTimeout(syncPoll, 1500); setInterval(syncPoll, 60000);
+    // 1.36.0：每翻一頁都會重新載入，不能每次都收；離上次收超過 60 秒才收，之後每 2 分鐘收一次（ntfy 免費額度）
+    const pollIfDue = () => { const last = ls.get('cp30pollAt', 0); if (Date.now() - last >= 60000) { ls.set('cp30pollAt', Date.now()); syncPoll(); } };
+    setTimeout(pollIfDue, 1500); setInterval(pollIfDue, 120000);
   }
   // 重新載入前開著哪個面板，就再打開（清單開著時自動翻頁也會繼續暫停）
   const reopen = { list: showList, multi: showMulti, set: showSet }[ss.get('cp30panel')];
@@ -1172,8 +1178,9 @@
       net({ method: 'POST', url: 'https://ntfy.sh/' + DIAG, data: JSON.stringify(body) });
     } catch (e) {}
   };
-  setTimeout(() => diag('load'), 4000);
-  setInterval(() => { if (document.visibilityState === 'visible') diag('tick'); }, 60000);
+  // 1.36.0：平常 15 分鐘報一次平安（不是每頁、每分鐘），停下來和出錯時另外馬上報
+  const diagIfDue = () => { const last = ls.get('cp30diagAt', 0); if (Date.now() - last >= 15 * 60000 && document.visibilityState === 'visible') { ls.set('cp30diagAt', Date.now()); diag('tick'); } };
+  setTimeout(diagIfDue, 4000); setInterval(diagIfDue, 60000);
   if (rocketDone()) startAuto();
   else {
     let tries = 0;
