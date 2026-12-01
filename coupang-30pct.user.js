@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.36.3
+// @version      1.36.4
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/search*
 // @match        *://www.tw.coupang.com/categories/*
@@ -22,7 +22,7 @@
   // 1.34.4 最早的診斷：腳本一開始跑就先回報一聲，之後中途壞掉也會把錯誤送出去（不含搜尋字、同步頻道）
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv'), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.36.3', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.36.4', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -103,7 +103,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.36.3';
+  const VER = '1.36.4';
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
   // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
   if (window.__cp30loader && !window.__cp30handoff) {
@@ -1123,8 +1123,11 @@
   if (startFx) gears();
   // 自動勾選「火箭速配」：篩選器常比腳本晚出現，每 0.5 秒找一次、最多找 15 秒；
   // 網址已有 filterType=rocket 或已勾選就不點，點了頁面會換成篩選後的結果
+  // 1.36.4：以前找不到篩選按鈕時，會拿「第一個火箭圖示」外層的連結來點，但每個商品卡片上也有火箭圖示 → 點到商品、跳到商品頁就停了
+  // （使用者：偶爾會跳到商品頁）。現在只找不在商品卡片裡的火箭圖示，而且不點連結
+  const inProduct = el => !!(el.closest('a[href*="/vp/products/"], [class*="ProductUnit"], [class*="search-product"], #productList li, ul[id*="product"] li') || el.querySelector?.('a[href*="/vp/products/"]'));
   const rocketBtn = () => document.querySelector('[data-component-name="deliveryFilterOption-rocket"]') ||
-    document.querySelector('img[alt="rocket"]')?.closest('label, a, button, li');
+    [...document.querySelectorAll('img[alt="rocket"]')].map(i => i.closest('label, button, li')).find(el => el && !inProduct(el)) || null;
   const rocketDone = () => !cfg.rocket || /[?&]filterType=[^&]*rocket/.test(location.search) ||
     rocketBtn()?.classList.contains('selected');
   const startAuto = () => { if (ss.get('cp30auto')) runAuto(); };
@@ -1148,6 +1151,18 @@
         }).catch(() => {});
     } catch (e) {}
   }
+  // 1.36.4：自動搜的時候，網頁上的商品連結點一下先擋住（夜裡誤觸會跳到商品頁、搜尋就停了），3 秒內再點一次才打開；
+  // 腳本自己的（非手指）點擊一律擋。清單裡的「找到的」商品不受影響（那是工具列自己的連結）
+  let prodArm = { href: '', t: 0 };
+  document.addEventListener('click', e => {
+    const a = e.target && e.target.closest && e.target.closest('a[href*="/vp/products/"]');
+    if (!a || a.closest('#cp30panel') || !(ss.get('cp30auto') || nextAt || ss.get('cp30chain'))) return;
+    if (!e.isTrusted) { e.preventDefault(); e.stopPropagation(); log('擋下一個不是手指點的商品連結'); return; }
+    if (prodArm.href === a.href && Date.now() - prodArm.t < 3000) return;   // 第二下：照常打開
+    e.preventDefault(); e.stopPropagation();
+    prodArm = { href: a.href, t: Date.now() };
+    log('擋下一次商品連結（自動搜中）'); toast('翻頁中，再點一次才打開這個商品');
+  }, true);
   // 1.34.10：「自動接著搜」本來開著（沒按停止）、重新整理後卻什麼都沒在跑 → 5 秒後自己接著搜（使用者：兩台都停著）
   if (ss.get('cp30chain') && !ss.get('cp30auto') && !nextAt && !autoStart) {
     const k = pickNext(Q);
@@ -1200,7 +1215,7 @@
     if (ls.get(dayKey, '') !== d0) {
       setTimeout(() => {
         try {
-          const keep = /停止|休眠|背景|出錯|錯誤|開始|重新|接著|卡住|被擋|看門狗|回收|快取|畫面|暫停|亮著/;
+          const keep = /停止|休眠|背景|出錯|錯誤|開始|重新|接著|卡住|被擋|看門狗|回收|快取|畫面|暫停|亮著|擋下/;
           const rows = ls.get('cp30log', []).filter(([, m]) => keep.test(m)).slice(-60)
             .map(([t, m]) => new Date(t).toTimeString().slice(0, 5) + ' ' + String(m).replace(/「[^」]*」/g, '「…」').slice(0, 40));
           if (!diagQuota()) return;
