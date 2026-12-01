@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.36.2
+// @version      1.36.3
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/search*
 // @match        *://www.tw.coupang.com/categories/*
@@ -22,7 +22,7 @@
   // 1.34.4 最早的診斷：腳本一開始跑就先回報一聲，之後中途壞掉也會把錯誤送出去（不含搜尋字、同步頻道）
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv'), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.36.2', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.36.3', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -65,7 +65,7 @@
   let snapRestored = false;
   try {
     const sn = ls.get('cp30snap', null), now = Date.now();
-    if (sn && !snapBusy() && now - sn.t < 20 * 60000 && (sn.tab === TAB || now - sn.t > 25000)) {
+    if (sn && !snapBusy() && now - sn.t < 12 * 3600000 && (sn.tab === TAB || now - sn.t > 25000)) {
       Object.entries(sn.d || {}).forEach(([k, v]) => ss.set(k, v));
       ls.set('cp30snap', { ...sn, tab: TAB, t: now });
       snapRestored = true;
@@ -103,7 +103,8 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.36.2';
+  const VER = '1.36.3';
+  let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
   // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
   if (window.__cp30loader && !window.__cp30handoff) {
     try {
@@ -419,13 +420,14 @@
     // 自動翻頁：翻頁中藍、清單開著暫停時橘、沒在翻是藍框（主要按鈕）
     const on = !!ss.get('cp30auto'), pk = panelKind(), paused = on && pk === 'list';
     const a = nextAt ? '取消排隊' : paused ? '暫停中' : on ? '停止 · ' + ss.get('cp30count') + ' 頁' : '自動翻頁';
-    if (autoBtn.textContent !== a) autoBtn.textContent = a;
+    const armed = b => stopArmBtn === b && Date.now() < stopArmT;
+    if (armed(autoBtn)) { if (autoBtn.textContent !== '再按一次停止') autoBtn.textContent = '再按一次停止'; } else if (autoBtn.textContent !== a) autoBtn.textContent = a;
     autoBtn.style.background = nextAt ? C.orange : paused ? C.orange : on ? C.blue : 'rgba(10,132,255,.22)';
     autoBtn.style.boxShadow = nextAt || on ? '' : z('inset 0 0 0 1.5px #0a84ff');
     // 自動接著搜：綠底＝在跑（再按停），綠框＝沒在跑；旁邊是今天搜過幾個字
     const allK = kwList(), doneN = allK.filter(doneToday).length, chainOn = !!ss.get('cp30chain');
     const ct = (chainOn ? '■ 停止接著搜' : '▶ 自動接著搜') + (allK.length ? ' · 今天 ' + doneN + '／' + allK.length : '');
-    if (chainBtn.textContent !== ct) chainBtn.textContent = ct;
+    if (stopArmBtn === chainBtn && Date.now() < stopArmT) { if (chainBtn.textContent !== '再按一次停止') chainBtn.textContent = '再按一次停止'; } else if (chainBtn.textContent !== ct) chainBtn.textContent = ct;
     chainBtn.style.background = chainOn ? '#34c759' : 'rgba(52,199,89,.22)';
     chainBtn.style.boxShadow = chainOn ? '' : 'inset 0 0 0 1.5px #34c759';
     // 清單：最重要的按鈕。有找到＝紅底「找到 N」，沒有＝灰字「還沒找到」；清單開著＝白底
@@ -731,7 +733,16 @@
     return { click: () => { location.href = u.href; } };
   };
 
+  // 1.36.3 防誤觸：在跑的時候按停止，要 3 秒內再按一次才真的停（2026-12-01 夜裡 23:10 沒人按卻記到「你按了停止」，應是床上誤觸）
+  const confirmStop = btn => {
+    if (stopArmBtn === btn && Date.now() < stopArmT) { stopArmBtn = null; return true; }
+    stopArmBtn = btn; stopArmT = Date.now() + 3000;
+    const old = btn.textContent; btn.textContent = '再按一次停止'; log('按了一下停止（等確認）');
+    setTimeout(() => { if (stopArmBtn === btn) { stopArmBtn = null; btn.textContent = old; update(); } }, 3000);
+    return false;
+  };
   chainBtn.onclick = () => {
+    if (ss.get('cp30chain') && (ss.get('cp30auto') || nextAt) && !confirmStop(chainBtn)) return;
     if (ss.get('cp30chain')) {   // 停止
       ss.set('cp30chain', null);
       if (nextAt) { clearTimeout(nextT); nextAt = 0; ss.set('cp30next', null); setQueue([]); ss.set('cp30run', null); toast('已停止自動接著搜'); update(); return; }
@@ -751,6 +762,7 @@
     }, 1000 + Math.random() * 2000);
   };
   autoBtn.onclick = () => {
+    if ((nextAt || ss.get('cp30auto')) && !confirmStop(autoBtn)) return;
     if (nextAt) { clearTimeout(nextT); nextAt = 0; ss.set('cp30next', null); ss.set('cp30chain', null); setQueue([]); ss.set('cp30run', null); toast('已取消排隊'); update(); return; }
     if (ss.get('cp30auto')) { stopAuto('你按了停止'); return; }
     ss.set('cp30auto', '1'); ss.set('cp30count', '1'); ss.set('cp30sorts', null); log('開始：「' + Q + '」'); update(); gears(); runAuto();
@@ -1188,7 +1200,7 @@
     if (ls.get(dayKey, '') !== d0) {
       setTimeout(() => {
         try {
-          const keep = /停止|休眠|背景|出錯|錯誤|開始|重新|接著|卡住|被擋|看門狗|回收|快取/;
+          const keep = /停止|休眠|背景|出錯|錯誤|開始|重新|接著|卡住|被擋|看門狗|回收|快取|畫面|暫停|亮著/;
           const rows = ls.get('cp30log', []).filter(([, m]) => keep.test(m)).slice(-60)
             .map(([t, m]) => new Date(t).toTimeString().slice(0, 5) + ' ' + String(m).replace(/「[^」]*」/g, '「…」').slice(0, 40));
           if (!diagQuota()) return;
@@ -1253,7 +1265,12 @@
   // 螢幕一關 Firefox 就把網頁凍結、翻頁會停，所以翻頁中要求螢幕不自動關；停了就放開。自己按電源鍵還是會停。
   // 1.31.0：手機不能保持螢幕亮著（iPhone Safari 常這樣）就提醒一次：螢幕自動鎖定後網頁會被暫停
   let wlWarned = false;
+  // 1.36.3：記下「畫面被關掉／切到背景、回來」，查整晚為什麼停（Lalo 00:46 之後整個網頁沒再跑）
+  document.addEventListener('visibilitychange', () => { if (ss.get('cp30auto') || nextAt || ss.get('cp30chain')) log(document.visibilityState === 'hidden' ? '畫面關掉或切到背景' : '畫面回來了'); });
+  addEventListener('pagehide', e => { if (ss.get('cp30auto') || nextAt || ss.get('cp30chain')) log('網頁被暫停' + (e.persisted ? '（保留）' : '（關掉）')); });
+  let wlLogged = false;
   const wlWarn = () => {
+    if (!wlLogged) { wlLogged = true; log('螢幕保持亮著失敗'); }
     if (wlWarned || !coarse) return; wlWarned = true;
     toast('這台不能讓螢幕保持亮著，鎖螢幕翻頁就會停；請到「設定 → 螢幕顯示與亮度 → 自動鎖定」改成「永不」，並接上充電');
   };
