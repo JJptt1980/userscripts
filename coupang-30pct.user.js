@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.36.1
+// @version      1.36.2
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/search*
 // @match        *://www.tw.coupang.com/categories/*
@@ -22,7 +22,7 @@
   // 1.34.4 最早的診斷：腳本一開始跑就先回報一聲，之後中途壞掉也會把錯誤送出去（不含搜尋字、同步頻道）
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv'), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.36.1', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.36.2', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -103,7 +103,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.36.1';
+  const VER = '1.36.2';
   // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
   if (window.__cp30loader && !window.__cp30handoff) {
     try {
@@ -1182,6 +1182,22 @@
     } catch (e) {}
   };
   // 1.36.0：平常 15 分鐘報一次平安（不是每頁、每分鐘），停下來和出錯時另外馬上報
+  // 1.36.2 每日紀錄摘要：一天送一次（1 則），把最近的翻頁紀錄裡「停止、休眠／背景、出錯、開始、重新載入」整理起來，查整晚為什麼停
+  try {
+    const dayKey = 'cp30sumDay', d0 = today();
+    if (ls.get(dayKey, '') !== d0) {
+      setTimeout(() => {
+        try {
+          const keep = /停止|休眠|背景|出錯|錯誤|開始|重新|接著|卡住|被擋|看門狗|回收|快取/;
+          const rows = ls.get('cp30log', []).filter(([, m]) => keep.test(m)).slice(-60)
+            .map(([t, m]) => new Date(t).toTimeString().slice(0, 5) + ' ' + String(m).replace(/「[^」]*」/g, '「…」').slice(0, 40));
+          if (!diagQuota()) return;
+          net({ method: 'POST', url: 'https://ntfy.sh/' + DIAG, data: JSON.stringify({ d: DEV, m: MODEL, v: VER, ev: 'summary', rows }).slice(0, 3900) });
+          ls.set(dayKey, d0);
+        } catch (e) {}
+      }, 8000);
+    }
+  } catch (e) {}
   // 1.36.1：不再定時報平安（每天 250 則的額度要留給同步），只在停下來、出錯時報
   if (rocketDone()) startAuto();
   else {
