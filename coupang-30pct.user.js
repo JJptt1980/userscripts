@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.34.11
+// @version      1.35.0
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/search*
 // @match        *://www.tw.coupang.com/categories/*
@@ -20,7 +20,7 @@
 
 (() => {
   // 1.34.4 最早的診斷：腳本一開始跑就先回報一聲，之後中途壞掉也會把錯誤送出去（不含搜尋字、同步頻道）
-  const EARLY = (ev, x) => { try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.34.11', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.35.0', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   EARLY('start');
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -101,7 +101,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.34.11';
+  const VER = '1.35.0';
   // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
   if (window.__cp30loader && !window.__cp30handoff) {
     try {
@@ -229,7 +229,21 @@
   }
   // 自己在酷澎搜過的字，自動加到排隊清單最後面（已經有的不重複加）
   if (Q && !kwList().includes(Q)) setKw([...kwLines(), Q].join('\n'));
-  const ZHE = (kwLines().map(parseKw).find(x => x.name === Q && x.zhe) || {}).zhe || cfg.zhe;
+  // 1.35.0 自動放寬：今天用 3 折把清單每個字都搜過一輪、一樣都沒找到，就放寬到 4 折再搜一輪；還是沒有就放寬到 5 折（最多 5 折）。隔天回到設定的折數。
+  // cp30relax = { day, lv: 今天用幾折, t: 這個折數從什麼時候開始 }；字後面自己寫的折數（例如「衛生紙 5折」）不受影響
+  const relaxNow = () => { const r = ls.get('cp30relax', null); return r && r.day === today() ? r : { day: today(), lv: cfg.zhe, t: new Date().setHours(0, 0, 0, 0) }; };
+  const RELAX = relaxNow().lv > cfg.zhe ? relaxNow().lv : 0;
+  const ZHE = (kwLines().map(parseKw).find(x => x.name === Q && x.zhe) || {}).zhe || Math.max(cfg.zhe, RELAX);
+  const maybeRelax = () => {
+    const r = relaxNow(); if (r.lv >= 5) return;
+    const kws = kwList(); if (!kws.length) return;
+    const m = ls.get('cp30kwt', {});
+    if (!kws.every(k => (m[k] || 0) >= r.t)) return;              // 這個折數還沒把每個字都搜過一輪
+    if (loadList().some(x => (x.t || 0) >= r.t)) return;          // 這一輪有找到（含別台同步過來的）
+    const lv = Math.min(5, Math.floor(r.lv) + 1);
+    ls.set('cp30relax', { day: today(), lv, t: Date.now() });
+    log('今天 ' + r.lv + ' 折以下整輪都沒找到，放寬到 ' + lv + ' 折'); toast('今天 ' + r.lv + ' 折以下都沒找到，放寬到 ' + lv + ' 折再搜一輪');
+  };
   const T = ZHE / 10;
 
   // 單位價格：從商品名稱抓「100 抽 x 24 包」「1000ml」「2kg」這類字，算每 100 抽／100ml／100g（或每入）多少錢；抓不到就不顯示
@@ -438,6 +452,7 @@
       if (pageDue) { txt = kwPart + '翻頁中 · 第 ' + c + ' 頁 · ' + fmt(pageDue - Date.now()) + '後下一頁'; fill = Math.min(1, Math.max(0, (Date.now() - pageStart) / (pageDue - pageStart))); }
       else txt = kwPart + '翻頁中 · 第 ' + c + ' 頁 · 準備中';
     } else { dot = C.gray; const st = ls.get('cp30stop', null); txt = '沒在找' + (st ? ' · ' + hhmm(st.t) + ' 停了：' + st.m : ''); }
+    if (RELAX) txt = '今天放寬到 ' + RELAX + ' 折 · ' + txt;
     txt = 'v' + VER + ' · ' + MODEL + '（' + DEV.replace(/^(phone|pc)-/, '') + '）· ' + txt;   // 1.34.6／1.34.7：版本和裝置代號直接寫在工具列最外面（使用者要求，不用點設定）
     if (stText.textContent !== txt) { stText.textContent = txt; status.title = txt; }
     stDot.style.background = dot;
@@ -650,6 +665,7 @@
     // 1.34.5：不管是怎麼開始搜的，一個字正常翻完就自動接下一個字（使用者：跑一跑就停了），按停止才停
     if (natural && !rest.length && kwList().length) {
       ss.set('cp30chain', '1');
+      maybeRelax();
       const kw = pickNext(Q);
       if (kw) { toast(m + '，休息一下再自動搜「' + kw + '」'); restGo(kw, Date.now() + Math.round((60 + Math.random() * 120) * 1000)); return; }
     }
