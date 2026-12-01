@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.34.7
+// @version      1.34.8
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/search*
 // @match        *://www.tw.coupang.com/categories/*
@@ -20,7 +20,7 @@
 
 (() => {
   // 1.34.4 最早的診斷：腳本一開始跑就先回報一聲，之後中途壞掉也會把錯誤送出去（不含搜尋字、同步頻道）
-  const EARLY = (ev, x) => { try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.34.7', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.34.8', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   EARLY('start');
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -101,8 +101,22 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.34.7';   // 同步訊息帶版本號，從頻道就看得出每台跑哪一版
+  const VER = '1.34.8';   // 同步訊息帶版本號，從頻道就看得出每台跑哪一版
   const DEV = ls.get('cp30dev', '') || (() => { const d = (matchMedia('(pointer: coarse)').matches ? 'phone-' : 'pc-') + Math.random().toString(36).slice(2, 8); ls.set('cp30dev', d); return d; })();
+  // 1.34.8：自動認出是哪一型手機（網頁讀不到手機名稱，改用螢幕大小＋像素密度對照型號），工具列和回報都顯示
+  const MODEL = (() => {
+    const w = Math.min(screen.width, screen.height), h = Math.max(screen.width, screen.height), r = Math.round(devicePixelRatio || 1);
+    const ua = navigator.userAgent;
+    if (/iPhone/.test(ua)) {
+      const t = { '375x667x2': 'iPhone SE/8', '414x736x3': 'iPhone 8 Plus', '375x812x3': 'iPhone mini/11 Pro/X', '414x896x2': 'iPhone 11/XR',
+        '414x896x3': 'iPhone 11 Pro Max', '390x844x3': 'iPhone 12/13/14', '428x926x3': 'iPhone 12/13 Pro Max/14 Plus', '393x852x3': 'iPhone 14 Pro/15/16',
+        '430x932x3': 'iPhone 15 Pro Max/16 Plus', '402x874x3': 'iPhone 16 Pro/17', '440x956x3': 'iPhone 16 Pro Max/17 Pro Max', '420x912x3': 'iPhone Air' }[w + 'x' + h + 'x' + r];
+      return t || ('iPhone ' + w + '×' + h);
+    }
+    if (/iPad/.test(ua)) return 'iPad';
+    if (/Android/.test(ua)) return (ua.match(/Android[^;]*;\s*([^;)]+?)\s*(Build|\))/) || [, 'Android'])[1].slice(0, 20);
+    return 'Mac/電腦';
+  })();
   const syncSend = ev => {
     if (!syncOn) return;
     try { net({ method: 'POST', url: 'https://ntfy.sh/' + SYNC, data: JSON.stringify({ ...ev, d: DEV, v: VER }), onerror: () => log('同步送出失敗') }); } catch (e) {}
@@ -409,7 +423,7 @@
       if (pageDue) { txt = kwPart + '翻頁中 · 第 ' + c + ' 頁 · ' + fmt(pageDue - Date.now()) + '後下一頁'; fill = Math.min(1, Math.max(0, (Date.now() - pageStart) / (pageDue - pageStart))); }
       else txt = kwPart + '翻頁中 · 第 ' + c + ' 頁 · 準備中';
     } else { dot = C.gray; const st = ls.get('cp30stop', null); txt = '沒在找' + (st ? ' · ' + hhmm(st.t) + ' 停了：' + st.m : ''); }
-    txt = 'v' + VER + ' · ' + DEV.replace(/^(phone|pc)-/, '') + ' · ' + txt;   // 1.34.6／1.34.7：版本和裝置代號直接寫在工具列最外面（使用者要求，不用點設定）
+    txt = 'v' + VER + ' · ' + MODEL + '（' + DEV.replace(/^(phone|pc)-/, '') + '）· ' + txt;   // 1.34.6／1.34.7：版本和裝置代號直接寫在工具列最外面（使用者要求，不用點設定）
     if (stText.textContent !== txt) { stText.textContent = txt; status.title = txt; }
     stDot.style.background = dot;
     stDot.style.animation = run && !still ? 'cp30pulse 1.2s ease-in-out infinite' : '';
@@ -1099,7 +1113,7 @@
   const diag = ev => {
     try {
       const st = ls.get('cp30stop', null);
-      const body = { d: DEV, v: VER, ev, sync: syncOn, loader: !!window.__cp30loader, vis: document.visibilityState,
+      const body = { d: DEV, m: MODEL, v: VER, ev, sync: syncOn, loader: !!window.__cp30loader, vis: document.visibilityState,
         auto: !!ss.get('cp30auto'), chain: !!ss.get('cp30chain'), next: nextAt ? Math.round((nextAt - Date.now()) / 1000) : 0,
         page: +(ss.get('cp30count') || 0), stop: st ? [Math.round((Date.now() - st.t) / 60000), String(st.m).replace(/「[^」]*」/g, '「…」')] : null,
         log: ls.get('cp30log', []).slice(-6).map(([t, m]) => [Math.round((Date.now() - t) / 1000), String(m).replace(/「[^」]*」/g, '「…」').slice(0, 60)]),
