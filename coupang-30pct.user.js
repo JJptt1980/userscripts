@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.36.4
+// @version      1.37.0
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/search*
 // @match        *://www.tw.coupang.com/categories/*
@@ -16,13 +16,15 @@
 // @grant        GM.xmlHttpRequest
 // @grant        GM.openInTab
 // @connect      ntfy.sh
+// @connect      ntfy.envs.net
+// @connect      ntfy.adminforge.de
 // ==/UserScript==
 
 (() => {
   // 1.34.4 最早的診斷：腳本一開始跑就先回報一聲，之後中途壞掉也會把錯誤送出去（不含搜尋字、同步頻道）
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv'), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.36.4', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.37.0', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -103,7 +105,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.36.4';
+  const VER = '1.37.0';
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
   // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
   if (window.__cp30loader && !window.__cp30handoff) {
@@ -135,9 +137,43 @@
     if (/Android/.test(ua)) return (ua.match(/Android[^;]*;\s*([^;)]+?)\s*(Build|\))/) || [, 'Android'])[1].slice(0, 20);
     return 'Mac/電腦';
   })();
+  // 1.37.0 同步一定送到：每則先存進待送清單（cp30outbox，有自己的編號），同時送主用＋備用兩台轉信站，
+  // 哪台失敗就每 2 分鐘補送那台，直到送到為止（最多 12 小時）。收的時候兩台都收、用編號去重複。
+  // ntfy.sh 每個網路每天只能送 250 則，改用額度大很多的兩台（每天 17,280 則）；ntfy.sh 只在過渡期收舊裝置的訊息。
+  const HOSTS = ['https://ntfy.envs.net', 'https://ntfy.adminforge.de'];
+  const LEGACY = 'https://ntfy.sh';
+  const post = (url, body, done) => {   // done(true/false)
+    let fin = false; const end = ok => { if (!fin) { fin = true; done(ok); } };
+    try {
+      fetch(url, { method: 'POST', body }).then(r => end(r.ok)).catch(() => {
+        try { net({ method: 'POST', url, data: body, onload: r => end(!r.status || (r.status >= 200 && r.status < 300)), onerror: () => end(false), ontimeout: () => end(false) }); } catch (e) { end(false); }
+      });
+    } catch (e) { end(false); }
+  };
+  let flushing = false;
+  const outbox = () => ls.get('cp30outbox', []);
+  const syncFlush = () => {
+    if (!syncOn || flushing) return;
+    const box = outbox().filter(x => Date.now() - x.t < 12 * 3600000);
+    if (!box.length) { ls.set('cp30outbox', []); return; }
+    flushing = true; let pending = 0;
+    box.forEach(x => HOSTS.forEach(h => {
+      if (x.ok && x.ok[h]) return;
+      pending++;
+      post(h + '/' + SYNC, JSON.stringify(x.ev), ok => {
+        const cur = outbox(), it = cur.find(y => y.ev.id === x.ev.id);
+        if (it && ok) { it.ok = { ...(it.ok || {}), [h]: 1 }; }
+        ls.set('cp30outbox', cur.filter(y => !(HOSTS.every(hh => y.ok && y.ok[hh])) && Date.now() - y.t < 12 * 3600000));
+        if (--pending <= 0) { flushing = false; try { update(); } catch (e) {} }
+      });
+    }));
+    if (!pending) flushing = false;
+  };
   const syncSend = ev => {
     if (!syncOn) return;
-    try { net({ method: 'POST', url: 'https://ntfy.sh/' + SYNC, data: JSON.stringify({ ...ev, d: DEV, v: VER }), onerror: () => log('同步送出失敗') }); } catch (e) {}
+    const e = { ...ev, d: DEV, v: VER, id: DEV + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
+    const box = outbox(); box.push({ ev: e, t: Date.now(), ok: {} }); ls.set('cp30outbox', box.slice(-300));
+    syncFlush();
   };
   // 一則訊息限 4KB：太多就分幾則送
   const syncChunks = (t, list, extra) => {
@@ -183,17 +219,30 @@
   };
   // 排隊清單有改才送（打開排隊面板時也會存一次，沒變就不送）
   const setKw = v => { if (v === lsStr.get('cp30kw')) return; lsStr.set('cp30kw', v); ls.set('cp30kwsync', v); syncSend({ t: 'kw', kw: v.length < 3500 ? v : v.slice(0, 3500) }); };
+  const seenIds = () => ls.get('cp30seenIds', []);
   const syncPoll = () => {
     if (!syncOn) return;
-    const since = ls.get('cp30since', '') || '12h';
-    try {
-      net({ method: 'GET', url: 'https://ntfy.sh/' + SYNC + '/json?poll=1&since=' + encodeURIComponent(since),
-        onload: r => {
-          (r.responseText || '').split('\n').filter(Boolean).forEach(line => {
-            try { const m = JSON.parse(line); if (m.event !== 'message') return; ls.set('cp30since', m.id); syncApply({ ...JSON.parse(m.message), _t: m.time * 1000 }); } catch (e) {}
+    syncFlush();   // 順便補送還沒送到的
+    [...HOSTS, LEGACY].forEach(h => {
+      const sk = h === LEGACY ? 'cp30since' : 'cp30since:' + h;
+      const since = ls.get(sk, '') || '12h';
+      try {
+        fetch(h + '/' + SYNC + '/json?poll=1&since=' + encodeURIComponent(since)).then(r => r.ok ? r.text() : '').then(text => {
+          const seen = new Set(seenIds()); let changed = false;
+          text.split('\n').filter(Boolean).forEach(line => {
+            try {
+              const m = JSON.parse(line); if (m.event !== 'message') return;
+              ls.set(sk, m.id);
+              const ev = JSON.parse(m.message), k = ev.id || (h + ':' + m.id);
+              if (seen.has(k)) return;
+              seen.add(k); changed = true;
+              syncApply({ ...ev, _t: m.time * 1000 });
+            } catch (e) {}
           });
-        } });
-    } catch (e) {}
+          if (changed) ls.set('cp30seenIds', [...seen].slice(-800));
+        }).catch(() => {});
+      } catch (e) {}
+    });
   };
   // 排隊清單一行一個商品，可在後面寫自己的折數，例如「衛生紙 5折」；沒寫就用設定的折數
   const parseKw = s => { const m = s.match(/^(.*?)\s*(\d+(?:\.\d+)?)\s*折$/); return m && m[1].trim() && +m[2] > 0 && +m[2] < 10 ? { name: m[1].trim(), zhe: +m[2] } : { name: s, zhe: 0 }; };
@@ -459,6 +508,7 @@
       else txt = kwPart + '翻頁中 · 第 ' + c + ' 頁 · 準備中';
     } else { dot = C.gray; const st = ls.get('cp30stop', null); txt = '沒在找' + (st ? ' · ' + hhmm(st.t) + ' 停了：' + st.m : ''); }
     if (zMax() > zMin()) txt = '這輪 ' + RELAX + ' 折 · ' + txt;
+    const ob = syncOn ? outbox().length : 0; if (ob) txt = '同步：' + ob + ' 則待送 · ' + txt;
     txt = 'v' + VER + ' · ' + MODEL + '（' + DEV.replace(/^(phone|pc)-/, '') + '）· ' + txt;   // 1.34.6／1.34.7：版本和裝置代號直接寫在工具列最外面（使用者要求，不用點設定）
     if (stText.textContent !== txt) { stText.textContent = txt; status.title = txt; }
     stDot.style.background = dot;
@@ -1104,6 +1154,7 @@
     // 1.36.0：每翻一頁都會重新載入，不能每次都收；離上次收超過 60 秒才收，之後每 2 分鐘收一次（ntfy 免費額度）
     const pollIfDue = () => { const last = ls.get('cp30pollAt', 0); if (Date.now() - last >= 60000) { ls.set('cp30pollAt', Date.now()); syncPoll(); } };
     setTimeout(pollIfDue, 1500); setInterval(pollIfDue, 120000);
+    setTimeout(syncFlush, 3000); setInterval(syncFlush, 120000);   // 1.37.0：每 2 分鐘補送沒送到的
   }
   // 重新載入前開著哪個面板，就再打開（清單開著時自動翻頁也會繼續暫停）
   const reopen = { list: showList, multi: showMulti, set: showSet }[ss.get('cp30panel')];
@@ -1205,7 +1256,7 @@
         page: +(ss.get('cp30count') || 0), stop: st ? [Math.round((Date.now() - st.t) / 60000), String(st.m).replace(/「[^」]*」/g, '「…」')] : null,
         log: ls.get('cp30log', []).slice(-6).map(([t, m]) => [Math.round((Date.now() - t) / 1000), String(m).replace(/「[^」]*」/g, '「…」').slice(0, 60)]),
         ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30) };
-      net({ method: 'POST', url: 'https://ntfy.sh/' + DIAG, data: JSON.stringify(body) });
+      net({ method: 'POST', url: 'https://ntfy.envs.net/' + DIAG, data: JSON.stringify(body) });
     } catch (e) {}
   };
   // 1.36.0：平常 15 分鐘報一次平安（不是每頁、每分鐘），停下來和出錯時另外馬上報
@@ -1219,7 +1270,7 @@
           const rows = ls.get('cp30log', []).filter(([, m]) => keep.test(m)).slice(-60)
             .map(([t, m]) => new Date(t).toTimeString().slice(0, 5) + ' ' + String(m).replace(/「[^」]*」/g, '「…」').slice(0, 40));
           if (!diagQuota()) return;
-          net({ method: 'POST', url: 'https://ntfy.sh/' + DIAG, data: JSON.stringify({ d: DEV, m: MODEL, v: VER, ev: 'summary', rows }).slice(0, 3900) });
+          net({ method: 'POST', url: 'https://ntfy.envs.net/' + DIAG, data: JSON.stringify({ d: DEV, m: MODEL, v: VER, ev: 'summary', rows }).slice(0, 3900) });
           ls.set(dayKey, d0);
         } catch (e) {}
       }, 8000);
