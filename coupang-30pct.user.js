@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.34.8
+// @version      1.34.9
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/search*
 // @match        *://www.tw.coupang.com/categories/*
@@ -20,7 +20,7 @@
 
 (() => {
   // 1.34.4 最早的診斷：腳本一開始跑就先回報一聲，之後中途壞掉也會把錯誤送出去（不含搜尋字、同步頻道）
-  const EARLY = (ev, x) => { try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.34.8', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.34.9', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   EARLY('start');
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -101,15 +101,16 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.34.8';   // 同步訊息帶版本號，從頻道就看得出每台跑哪一版
+  const VER = '1.34.9';   // 同步訊息帶版本號，從頻道就看得出每台跑哪一版
   const DEV = ls.get('cp30dev', '') || (() => { const d = (matchMedia('(pointer: coarse)').matches ? 'phone-' : 'pc-') + Math.random().toString(36).slice(2, 8); ls.set('cp30dev', d); return d; })();
+  // 1.34.9：家裡兩台 iPhone 型號不同，直接用名字（12 Pro＝Lalo、12 Pro Max＝老婆那台）
   // 1.34.8：自動認出是哪一型手機（網頁讀不到手機名稱，改用螢幕大小＋像素密度對照型號），工具列和回報都顯示
   const MODEL = (() => {
     const w = Math.min(screen.width, screen.height), h = Math.max(screen.width, screen.height), r = Math.round(devicePixelRatio || 1);
     const ua = navigator.userAgent;
     if (/iPhone/.test(ua)) {
       const t = { '375x667x2': 'iPhone SE/8', '414x736x3': 'iPhone 8 Plus', '375x812x3': 'iPhone mini/11 Pro/X', '414x896x2': 'iPhone 11/XR',
-        '414x896x3': 'iPhone 11 Pro Max', '390x844x3': 'iPhone 12/13/14', '428x926x3': 'iPhone 12/13 Pro Max/14 Plus', '393x852x3': 'iPhone 14 Pro/15/16',
+        '414x896x3': 'iPhone 11 Pro Max', '390x844x3': 'Lalo（12 Pro）', '428x926x3': '老婆（12 Pro Max）', '393x852x3': 'iPhone 14 Pro/15/16',
         '430x932x3': 'iPhone 15 Pro Max/16 Plus', '402x874x3': 'iPhone 16 Pro/17', '440x956x3': 'iPhone 16 Pro Max/17 Pro Max', '420x912x3': 'iPhone Air' }[w + 'x' + h + 'x' + r];
       return t || ('iPhone ' + w + '×' + h);
     }
