@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.34.2
+// @version      1.34.3
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/search*
 // @match        *://www.tw.coupang.com/categories/*
@@ -95,7 +95,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.34.2';   // 同步訊息帶版本號，從頻道就看得出每台跑哪一版
+  const VER = '1.34.3';   // 同步訊息帶版本號，從頻道就看得出每台跑哪一版
   const DEV = ls.get('cp30dev', '') || (() => { const d = (matchMedia('(pointer: coarse)').matches ? 'phone-' : 'pc-') + Math.random().toString(36).slice(2, 8); ls.set('cp30dev', d); return d; })();
   const syncSend = ev => {
     if (!syncOn) return;
@@ -601,6 +601,7 @@
   // natural：這個商品正常翻完（不是按停止、不是被擋），才接著搜下一個
   const stopAuto = (m, natural) => {
     pageDue = 0; ls.set('cp30stop', { t: Date.now(), m }); log('停止：' + m);
+    try { setTimeout(() => diag('stop'), 0); } catch (e) {}
     ss.set('cp30auto', null); ss.set('cp30count', null); ss.set('cp30sorts', null); ss.set('cp30block', null); restUntil = 0;
     if (natural && Q && kwList().includes(Q)) markDone(Q);
     if (!natural) ss.set('cp30chain', null);   // 按停止、被擋：接著搜也一起停
@@ -1079,6 +1080,21 @@
       if (panelKind() === 'list' && (ss.get('cp30auto') || nextAt) && Date.now() - touched > 60000) { closePanel(); toast('清單 1 分鐘沒動，已收起並繼續翻'); }
     }, 5000);
   }
+  // 1.34.3 診斷：每分鐘回報一次這台的狀態到診斷頻道（不含搜尋字、清單、同步頻道），讓 Mac 不用看手機畫面就知道哪裡停了
+  const DIAG = 'cp30diag-20eab1aa4e0b6f99';
+  const diag = ev => {
+    try {
+      const st = ls.get('cp30stop', null);
+      const body = { d: DEV, v: VER, ev, sync: syncOn, loader: !!window.__cp30loader, vis: document.visibilityState,
+        auto: !!ss.get('cp30auto'), chain: !!ss.get('cp30chain'), next: nextAt ? Math.round((nextAt - Date.now()) / 1000) : 0,
+        page: +(ss.get('cp30count') || 0), stop: st ? [Math.round((Date.now() - st.t) / 60000), String(st.m).replace(/「[^」]*」/g, '「…」')] : null,
+        log: ls.get('cp30log', []).slice(-6).map(([t, m]) => [Math.round((Date.now() - t) / 1000), String(m).replace(/「[^」]*」/g, '「…」').slice(0, 60)]),
+        ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30) };
+      net({ method: 'POST', url: 'https://ntfy.sh/' + DIAG, data: JSON.stringify(body) });
+    } catch (e) {}
+  };
+  setTimeout(() => diag('load'), 4000);
+  setInterval(() => { if (document.visibilityState === 'visible') diag('tick'); }, 60000);
   if (rocketDone()) startAuto();
   else {
     let tries = 0;
