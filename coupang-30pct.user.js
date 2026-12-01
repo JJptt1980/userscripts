@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.34.10
+// @version      1.34.11
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/search*
 // @match        *://www.tw.coupang.com/categories/*
@@ -20,7 +20,7 @@
 
 (() => {
   // 1.34.4 最早的診斷：腳本一開始跑就先回報一聲，之後中途壞掉也會把錯誤送出去（不含搜尋字、同步頻道）
-  const EARLY = (ev, x) => { try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.34.10', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.34.11', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   EARLY('start');
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -101,7 +101,21 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.34.10';   // 同步訊息帶版本號，從頻道就看得出每台跑哪一版
+  const VER = '1.34.11';
+  // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
+  if (window.__cp30loader && !window.__cp30handoff) {
+    try {
+      const nc = localStorage.getItem('cp30newcode'), nv = nc && (nc.match(/@version\s+(\S+)/) || [])[1];
+      const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+      if (nv && newer(nv, VER)) {
+        window.__cp30handoff = 1;
+        new Function('GM', 'GM_xmlhttpRequest', 'GM_openInTab', 'GM_notification', nc)(
+          typeof GM !== 'undefined' ? GM : undefined, typeof GM_xmlhttpRequest !== 'undefined' ? GM_xmlhttpRequest : undefined,
+          typeof GM_openInTab !== 'undefined' ? GM_openInTab : undefined, typeof GM_notification !== 'undefined' ? GM_notification : undefined);
+        return;
+      }
+    } catch (e) {}
+  }   // 同步訊息帶版本號，從頻道就看得出每台跑哪一版
   const DEV = ls.get('cp30dev', '') || (() => { const d = (matchMedia('(pointer: coarse)').matches ? 'phone-' : 'pc-') + Math.random().toString(36).slice(2, 8); ls.set('cp30dev', d); return d; })();
   // 1.34.9：家裡兩台 iPhone 型號不同，直接用名字（12 Pro＝Lalo、12 Pro Max＝老婆那台）
   // 1.34.8：自動認出是哪一型手機（網頁讀不到手機名稱，改用螢幕大小＋像素密度對照型號），工具列和回報都顯示
@@ -1083,6 +1097,21 @@
     const nx = JSON.parse(ss.get('cp30next') || 'null');
     if (nx && nx.kw && !ss.get('cp30auto')) { log('重新載入後接著休息，之後搜「' + nx.kw + '」'); restGo(nx.kw, Math.max(nx.at, Date.now() + 5000)); }
   } catch (e) { ss.set('cp30next', null); }
+  // 1.34.11：自動更新版抓 GitHub 會被快取 5 分鐘、拿到舊版。打開後用不重複的網址再查一次，有新版就存進載入器的快取（cp30code）、重新整理換上
+  if (window.__cp30loader && !ss.get('cp30upd')) {
+    ss.set('cp30upd', '1');   // 同一個分頁只查一次，避免一直重新整理
+    const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+    try {
+      fetch('https://raw.githubusercontent.com/JJptt1980/userscripts/main/coupang-30pct.user.js?r=' + Date.now() + Math.random(), { cache: 'no-store' })
+        .then(r => r.ok ? r.text() : '').then(code => {
+          const v = (code.match(/@version\s+(\S+)/) || [])[1];
+          if (!v || cmp(v, VER) <= 0 || !code.includes('==UserScript==')) return;
+          try { localStorage.setItem('cp30code', code); localStorage.setItem('cp30newcode', code); } catch (e) {}
+          log('有新版 ' + v + '，重新整理換上');
+          if (!ss.get('cp30auto') || !pageDue) location.reload();   // 翻到一半就等這頁翻完（下次載入就是新版）
+        }).catch(() => {});
+    } catch (e) {}
+  }
   // 1.34.10：「自動接著搜」本來開著（沒按停止）、重新整理後卻什麼都沒在跑 → 5 秒後自己接著搜（使用者：兩台都停著）
   if (ss.get('cp30chain') && !ss.get('cp30auto') && !nextAt && !autoStart) {
     const k = pickNext(Q);
