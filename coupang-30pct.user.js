@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.34.9
+// @version      1.34.10
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/search*
 // @match        *://www.tw.coupang.com/categories/*
@@ -20,7 +20,7 @@
 
 (() => {
   // 1.34.4 最早的診斷：腳本一開始跑就先回報一聲，之後中途壞掉也會把錯誤送出去（不含搜尋字、同步頻道）
-  const EARLY = (ev, x) => { try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.34.9', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { try { fetch('https://ntfy.sh/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.34.10', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   EARLY('start');
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -101,7 +101,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.34.9';   // 同步訊息帶版本號，從頻道就看得出每台跑哪一版
+  const VER = '1.34.10';   // 同步訊息帶版本號，從頻道就看得出每台跑哪一版
   const DEV = ls.get('cp30dev', '') || (() => { const d = (matchMedia('(pointer: coarse)').matches ? 'phone-' : 'pc-') + Math.random().toString(36).slice(2, 8); ls.set('cp30dev', d); return d; })();
   // 1.34.9：家裡兩台 iPhone 型號不同，直接用名字（12 Pro＝Lalo、12 Pro Max＝老婆那台）
   // 1.34.8：自動認出是哪一型手機（網頁讀不到手機名稱，改用螢幕大小＋像素密度對照型號），工具列和回報都顯示
@@ -1083,6 +1083,11 @@
     const nx = JSON.parse(ss.get('cp30next') || 'null');
     if (nx && nx.kw && !ss.get('cp30auto')) { log('重新載入後接著休息，之後搜「' + nx.kw + '」'); restGo(nx.kw, Math.max(nx.at, Date.now() + 5000)); }
   } catch (e) { ss.set('cp30next', null); }
+  // 1.34.10：「自動接著搜」本來開著（沒按停止）、重新整理後卻什麼都沒在跑 → 5 秒後自己接著搜（使用者：兩台都停著）
+  if (ss.get('cp30chain') && !ss.get('cp30auto') && !nextAt && !autoStart) {
+    const k = pickNext(Q);
+    if (k) { log('重新整理後自動接著搜「' + k + '」'); restGo(k, Date.now() + 5000); }
+  }
   // 1.31.0 看門狗：翻頁中超過預定時間 90 秒還沒動（程式出錯斷掉、被凍結後沒接上），就重新整理這頁，從原本進度接著翻。
   // 剛從休眠回來的那一下不算（計時器正要接著跑）；清單開著、被擋休息中也不算。
   let wdWake = Date.now(), wdBeat = Date.now();
