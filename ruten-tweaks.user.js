@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RT 小工具
 // @namespace    rt-tweaks
-// @version      1.2
+// @version      1.3
 // @author       JJptt1980
 // @license      MIT
 // @description  自動處理特定確認視窗
@@ -35,7 +35,7 @@
   const CANDIDATES = 'button, a, input[type="button"], input[type="submit"], [role="button"], .btn, [class*="btn"], [class*="button"]';
   const clicked = new WeakSet();
 
-  const textOf = (el) => (el.innerText || el.value || el.textContent || '').trim();
+  const textOf = (el) => (el.textContent || el.value || '').trim();
 
   const isVisible = (el) => {
     const r = el.getBoundingClientRect();
@@ -47,7 +47,7 @@
   // 往上找最近一個含有年齡確認文字的容器
   const inAgeDialog = (el) => {
     for (let n = el.parentElement, i = 0; n && n !== document.body && i < 8; n = n.parentElement, i++) {
-      const t = n.innerText || '';
+      const t = n.textContent || '';
       if (t.length > 3000) break; // 已經到整頁層級，不算
       if (CONTEXT.test(t)) return true;
     }
@@ -71,13 +71,31 @@
   };
 
   let scheduled = false;
+  let lastScheduledRun = 0;
   const schedule = () => {
     if (scheduled) return;
     scheduled = true;
-    requestAnimationFrame(() => { scheduled = false; tryConfirm(); });
+    const delay = Math.max(0, 300 - (Date.now() - lastScheduledRun));
+    setTimeout(() => requestAnimationFrame(() => {
+      scheduled = false;
+      lastScheduledRun = Date.now();
+      tryConfirm();
+    }), delay);
   };
 
-  new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+  const EXPLICIT_YES = /18|十八|成年/;
+  new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      for (const node of mutation.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        const text = node.textContent || '';
+        if (CONTEXT.test(text) || (YES.test(text) && EXPLICIT_YES.test(text))) {
+          schedule();
+          return;
+        }
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('DOMContentLoaded', tryConfirm);
   window.addEventListener('load', tryConfirm);
 })();
