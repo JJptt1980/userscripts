@@ -1,12 +1,10 @@
 // ==UserScript==
 // @name         酷澎三折（自動更新版）
 // @namespace    https://github.com/JJptt1980/coupang-30pct
-// @version      1.1.1
+// @version      1.2.0
 // @description  每次打開酷澎都從 GitHub 抓最新版的「酷澎只留三折以下」來跑，不用再手動換檔（iPhone Safari 的 Userscripts App 不會自動更新腳本）
-// @match        *://www.tw.coupang.com/search*
-// @match        *://www.tw.coupang.com/categories/*
-// @match        *://tw.coupang.com/search*
-// @match        *://tw.coupang.com/categories/*
+// @match        *://www.tw.coupang.com/*
+// @match        *://tw.coupang.com/*
 // @run-at       document-idle
 // @grant        GM.xmlHttpRequest
 // @grant        GM_xmlhttpRequest
