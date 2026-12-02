@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.37.0
+// @version      1.37.1
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/search*
 // @match        *://www.tw.coupang.com/categories/*
@@ -24,7 +24,7 @@
   // 1.34.4 最早的診斷：腳本一開始跑就先回報一聲，之後中途壞掉也會把錯誤送出去（不含搜尋字、同步頻道）
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv'), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.37.0', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.37.1', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -105,7 +105,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.37.0';
+  const VER = '1.37.1';
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
   // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
   if (window.__cp30loader && !window.__cp30handoff) {
@@ -299,6 +299,11 @@
     log('這一輪 ' + r.lv + ' 折搜完了，下一輪用 ' + lv + ' 折'); toast('這一輪 ' + r.lv + ' 折搜完了，下一輪用 ' + lv + ' 折');
   };
   const T = ZHE / 10;
+  // 1.37.1：字後面自己寫了折數的（例如盯價的「TP-Link Deco X55 7折」），門檻放比較寬，酷澎結果又會混進不相干的商品（電風扇、耳機…），
+  // 所以這種字只收「商品名稱裡有這個字的型號或品牌」的。通用字（WiFi、6、兩入、路由器、系列）不算
+  const KWZ = (kwLines().map(parseKw).find(x => x.name === Q && x.zhe) || {}).zhe || 0;
+  const RELTOK = KWZ ? Q.toLowerCase().split(/\s+/).filter(t => t && !['wifi', 'wifi6', '6', '7', '兩入', '雙入', '路由器', '系列', '組'].includes(t) && (t.length >= 3 || /[\u4e00-\u9fff]{2,}/.test(t))) : [];
+  const relevant = name => !RELTOK.length || RELTOK.some(t => (name || '').toLowerCase().replace(/\s+/g, '').includes(t.replace(/\s+/g, '')));
 
   // 單位價格：從商品名稱抓「100 抽 x 24 包」「1000ml」「2kg」這類字，算每 100 抽／100ml／100g（或每入）多少錢；抓不到就不顯示
   const unitOf = (name, p) => {
@@ -547,7 +552,7 @@
       if (d && !p) return;
       a.dataset.cp30 = 1;
       const box = a.closest('li') || a;
-      if (o && p && p / o <= T) {
+      if (o && p && p / o <= T && relevant(a.querySelector('[class*="productName"]')?.textContent || a.textContent)) {
         box.style.outline = '3px solid ' + C.red; n++;
         // 紅框商品左上角大字折數，滑頁時一眼看到
         if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
