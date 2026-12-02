@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.37.1
+// @version      1.37.2
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/search*
 // @match        *://www.tw.coupang.com/categories/*
@@ -24,7 +24,7 @@
   // 1.34.4 最早的診斷：腳本一開始跑就先回報一聲，之後中途壞掉也會把錯誤送出去（不含搜尋字、同步頻道）
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv'), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.37.1', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.37.2', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -105,7 +105,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.37.1';
+  const VER = '1.37.2';
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
   // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
   if (window.__cp30loader && !window.__cp30handoff) {
@@ -182,7 +182,7 @@
     list.forEach(v => { cur.push(v); if (JSON.stringify(cur).length > 3000) { const last = cur.pop(); out(); cur = [last]; } });
     out();
   };
-  const slim = x => ({ name: (x.name || '').slice(0, 60), o: x.o, p: x.p, img: x.img, kw: x.kw, url: x.url });
+  const slim = x => ({ name: (x.name || '').slice(0, 60), o: x.o, p: x.p, img: x.img, kw: x.kw, url: x.url, rocket: x.rocket, rating: x.rating, reviews: x.reviews, soldout: x.soldout, lowstock: x.lowstock });
   const syncApply = ev => {
     if (!ev || ev.d === DEV || !Array.isArray(ev.x) && ev.t !== 'kw' && ev.t !== 'done' && ev.t !== 'zhe') return;
     const l = loadList(), g = loadGone();
@@ -566,7 +566,14 @@
           const g = loadGone(), k = key(new URL(a.getAttribute('href'), location.origin).href.split('&')[0]);
           if (k in g) { delete g[k]; saveGone(g); ls.set('cp30fix2', 1); log('救回誤刪的：' + name.slice(0, 20)); }
         }
-        found.push({ name, o, p, img, kw: Q, url: new URL(a.getAttribute('href'), location.origin).href.split('&')[0] });
+        // 1.37.2：多帶火箭、評分、評價數、缺貨／剩不多，讓 Telegram 通知和轉賣分數用（讀法比照 Mac 爬蟲）
+        const card = a.closest('li') || a, txt = card.innerText || '';
+        const rb = card.querySelector('[class*="ProductRating_productRating"]'), al = rb && rb.querySelector('[aria-label]');
+        const rating = al && /^\d(\.\d)?$/.test(al.getAttribute('aria-label')) ? +al.getAttribute('aria-label') : null;
+        const rv = rb && (rb.innerText || '').match(/\(([\d,]+)\)/);
+        found.push({ name, o, p, img, kw: Q, url: new URL(a.getAttribute('href'), location.origin).href.split('&')[0],
+          rocket: card.querySelector('img[alt*="rocket" i], [class*="rocket" i]') ? 1 : 0, rating, reviews: rv ? +rv[1].replace(/,/g, '') : null,
+          soldout: card.querySelector('[class*="ProductUnit_soldout"]') ? 1 : 0, lowstock: /即將售完/.test(txt) ? 1 : 0 });
       } else { box.dataset.cp30hide = 1; if (!off) box.style.display = 'none'; }
     });
     if (found.length > before) addFound();
@@ -1219,6 +1226,17 @@
     prodArm = { href: a.href, t: Date.now() };
     log('擋下一次商品連結（自動搜中）'); toast('翻頁中，再點一次才打開這個商品');
   }, true);
+  // 1.37.2 心跳：每 5 分鐘送一筆 {t:'hb'} 給統一發送者（notifier），某台 15 分鐘沒動靜它會發 Telegram 說是哪台停了。
+  // 送到雙主機、不進待送清單（晚到的心跳沒意義）。同一台多個分頁只有一個在送（看 localStorage 的時間）
+  const hbState = () => restUntil > Date.now() ? '被擋，休息中' : ss.get('cp30auto') ? '翻頁中' : nextAt ? '換字休息' : ss.get('cp30chain') ? '接著搜（等待）' : '停止';
+  const beatHb = () => {
+    if (!syncOn) return;
+    const last = ls.get('cp30hbAt', 0); if (Date.now() - last < 4.5 * 60000) return;
+    ls.set('cp30hbAt', Date.now());
+    const body = JSON.stringify({ t: 'hb', d: DEV, m: MODEL, v: VER, state: hbState(), kw: Q || nextKw || '', id: DEV + '-hb-' + Date.now().toString(36) });
+    HOSTS.forEach(h => post(h + '/' + SYNC, body, () => {}));
+  };
+  setTimeout(beatHb, 5000); setInterval(beatHb, 60000);
   // 1.34.10：「自動接著搜」本來開著（沒按停止）、重新整理後卻什麼都沒在跑 → 5 秒後自己接著搜（使用者：兩台都停著）
   if (ss.get('cp30chain') && !ss.get('cp30auto') && !nextAt && !autoStart) {
     const k = pickNext(Q);
