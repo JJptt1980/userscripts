@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.37.4
+// @version      1.37.5
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -54,7 +54,7 @@
           q.n = q.n || 0;
           if ((q.productReturn || 0) < 3 && q.n < 15) {
             q.n++; q.productReturn = (q.productReturn || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.37.4', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
+            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.37.5', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
           }
           localStorage.removeItem('cp30leaveProduct');
           if (repeatRedirect && searched) {
@@ -72,7 +72,7 @@
   // 1.34.4 最早的診斷：腳本一開始跑就先回報一聲，之後中途壞掉也會把錯誤送出去（不含搜尋字、同步頻道）
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv'), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.37.4', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.37.5', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -153,7 +153,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.37.4';
+  const VER = '1.37.5';
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
   // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
   if (window.__cp30loader && !window.__cp30handoff) {
@@ -1300,6 +1300,22 @@
     HOSTS.forEach(h => post(h + '/' + SYNC, body, () => {}));
   };
   setTimeout(beatHb, 5000); setInterval(beatHb, 60000);
+  // 1.37.5 停止太久自動接著搜；被擋休息不計，手動停止兩小時內尊重使用者選擇。
+  let stoppedSince = 0;
+  setInterval(() => {
+    const now = Date.now();
+    if (!DEV.startsWith('phone-') || hbState() !== '停止' || restUntil > now) { stoppedSince = 0; ls.set('cp30idleSince', null); return; }   // 只在手機：電腦上使用者自己逛酷澎不搶
+    if (!stoppedSince) stoppedSince = +(ls.get('cp30idleSince', 0)) || now;
+    ls.set('cp30idleSince', stoppedSince);
+    if (now - stoppedSince < 15 * 60000 || !kwList().length || ss.get('cp30auto') || nextAt || restUntil > now) return;
+    const stop = ls.get('cp30stop', null);
+    if (stop && stop.m === '你按了停止' && now - (+stop.t || now) < 2 * 60 * 60000) return;
+    const kw = pickNext(Q);
+    if (!kw) return;
+    stoppedSince = 0; ls.set('cp30idleSince', null); ss.set('cp30chain', '1');
+    log('停止太久，自動接著搜「' + kw + '」'); diag('autoresume');
+    restGo(kw, now + Math.round((30 + Math.random() * 60) * 1000));
+  }, 60000);
   // 1.34.10：「自動接著搜」本來開著（沒按停止）、重新整理後卻什麼都沒在跑 → 5 秒後自己接著搜（使用者：兩台都停著）
   if (ss.get('cp30chain') && !ss.get('cp30auto') && !nextAt && !autoStart) {
     const k = pickNext(Q);
