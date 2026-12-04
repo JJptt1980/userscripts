@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.37.9
+// @version      1.38.0
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -16,6 +16,7 @@
 // @connect      ntfy.sh
 // @connect      ntfy.envs.net
 // @connect      ntfy.adminforge.de
+// @connect      192.168.1.200
 // ==/UserScript==
 
 (() => {
@@ -41,7 +42,7 @@
         if (q.d !== hk) { q.d = hk; q.n = 0; }
         if ((q.n || 0) < 15) {
           q.n = (q.n || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-          fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.37.9', ev: 'product_no_return', min: Math.round((now - snap.t) / 60000), path: redirectPath, d0: Object.keys(d).filter(k => d[k]).join(',') }) }).catch(() => {});
+          fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.0', ev: 'product_no_return', min: Math.round((now - snap.t) / 60000), path: redirectPath, d0: Object.keys(d).filter(k => d[k]).join(',') }) }).catch(() => {});
         }
       }
     } catch (e) {}
@@ -79,7 +80,7 @@
           q.n = q.n || 0;
           if ((q.productReturn || 0) < 3 && q.n < 15) {
             q.n++; q.productReturn = (q.productReturn || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.37.9', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
+            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.0', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
           }
           localStorage.removeItem('cp30leaveProduct');
           if (repeatRedirect && searched) {
@@ -98,7 +99,7 @@
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   // 1.37.9：回報上限從一天 15 次改成每小時 15 次（一天 15 次到半夜就用完，Mac 看不到手機後來怎樣）
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv') + ' ' + new Date().getHours(), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.37.9', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.38.0', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -179,7 +180,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.37.9';
+  const VER = '1.38.0';
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
   // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
   if (window.__cp30loader && !window.__cp30handoff) {
@@ -214,10 +215,17 @@
   // 1.37.0 同步一定送到：每則先存進待送清單（cp30outbox，有自己的編號），同時送主用＋備用兩台轉信站，
   // 哪台失敗就每 2 分鐘補送那台，直到送到為止（最多 12 小時）。收的時候兩台都收、用編號去重複。
   // ntfy.sh 每個網路每天只能送 250 則，改用額度大很多的兩台（每天 17,280 則）；ntfy.sh 只在過渡期收舊裝置的訊息。
-  const HOSTS = ['https://ntfy.envs.net', 'https://ntfy.adminforge.de'];
+  // 1.38.0（12-05）：家裡 NAS 自己的 ntfy 排第一（沒有額度限制；iPhone 都在家）。酷澎是 https，Safari 不准網頁直接連 http，
+  // 所以 NAS 一律走 GM 連線（net）；在外面連不到 NAS 時，另外兩台公開站照送照收，用編號去重複。
+  const HOSTS = ['http://192.168.1.200:2586', 'https://ntfy.envs.net', 'https://ntfy.adminforge.de'];
+  const viaGM = h => h.startsWith('http://');
   const LEGACY = 'https://ntfy.sh';
   const post = (url, body, done) => {   // done(true/false)
     let fin = false; const end = ok => { if (!fin) { fin = true; done(ok); } };
+    if (viaGM(url)) {
+      try { net({ method: 'POST', url, data: body, timeout: 8000, onload: r => end(!r.status || (r.status >= 200 && r.status < 300)), onerror: () => end(false), ontimeout: () => end(false) }); } catch (e) { end(false); }
+      return;
+    }
     try {
       fetch(url, { method: 'POST', body }).then(r => end(r.ok)).catch(() => {
         try { net({ method: 'POST', url, data: body, onload: r => end(!r.status || (r.status >= 200 && r.status < 300)), onerror: () => end(false), ontimeout: () => end(false) }); } catch (e) { end(false); }
@@ -301,7 +309,9 @@
       const sk = h === LEGACY ? 'cp30since' : 'cp30since:' + h;
       const since = ls.get(sk, '') || '12h';
       try {
-        fetch(h + '/' + SYNC + '/json?poll=1&since=' + encodeURIComponent(since)).then(r => r.ok ? r.text() : '').then(text => {
+        const get = u => viaGM(u) ? new Promise(ok => { try { net({ method: 'GET', url: u, timeout: 8000, onload: r => ok(r.status && r.status >= 300 ? '' : (r.responseText || '')), onerror: () => ok(''), ontimeout: () => ok('') }); } catch (e) { ok(''); } })
+                                  : fetch(u).then(r => r.ok ? r.text() : '');
+        get(h + '/' + SYNC + '/json?poll=1&since=' + encodeURIComponent(since)).then(text => {
           const seen = new Set(seenIds()); let changed = false;
           text.split('\n').filter(Boolean).forEach(line => {
             try {

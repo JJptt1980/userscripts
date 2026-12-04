@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎三折（自動更新版）
 // @namespace    https://github.com/JJptt1980/coupang-30pct
-// @version      1.2.0
+// @version      1.2.1
 // @description  每次打開酷澎都從 GitHub 抓最新版的「酷澎只留三折以下」來跑，不用再手動換檔（iPhone Safari 的 Userscripts App 不會自動更新腳本）
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -17,6 +17,7 @@
 // @connect      ntfy.sh
 // @connect      ntfy.envs.net
 // @connect      ntfy.adminforge.de
+// @connect      192.168.1.200
 // ==/UserScript==
 
 (() => {
