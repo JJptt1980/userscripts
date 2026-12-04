@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.37.7
+// @version      1.37.8
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -19,6 +19,7 @@
 // ==/UserScript==
 
 (() => {
+  // 1.37.8：iPhone 自動搜時停在別頁超過 1 分鐘就拉回搜尋頁（手指點進去看的也一樣）。
   // 1.37.7：追蹤自動搜尋中的 SPA 導頁；商品卡片點擊也需二次確認。
   // 1.37.4 商品頁救援：只在近期快照仍顯示自動搜尋、且離開前沒有手指開商品時回到搜尋頁。
   const isSearchPage = /(?:^|\/)search(?:\/|$)/.test(location.pathname) || location.pathname.startsWith('/categories/');
@@ -31,6 +32,16 @@
     const redirectPath = location.pathname;
     let tabRunning = false; try { tabRunning = !!(sessionStorage.getItem('cp30auto') || sessionStorage.getItem('cp30next') || sessionStorage.getItem('cp30chain')); } catch (e) {}
     const running = snap && snap.href && now - snap.t <= 120000 && (d.cp30auto || d.cp30next || d.cp30chain || tabRunning);
+    // 1.37.8（使用者 12-04）：iPhone 自動搜時，不管是自己點進來、還是按掉了 3 秒提示，停在別頁超過 1 分鐘就拉回搜尋頁
+    const IOS = /iPhone|iPad/.test(navigator.userAgent);
+    const back1min = () => {
+      if (!IOS || !running || !snap.href) return;
+      setTimeout(() => {
+        try { const logs = read('cp30log') || []; logs.push([Date.now(), '停在 ' + redirectPath + ' 超過 1 分鐘，拉回搜尋頁']); if (logs.length > 200) logs.splice(0, logs.length - 200); localStorage.setItem('cp30log', JSON.stringify(logs)); } catch (e) {}
+        location.replace(snap.href);
+      }, 60000);
+    };
+    if (running && snap.href && leave && leave.href && now - leave.t >= 0 && now - leave.t < 3000) back1min();
     if (running && snap.href && !(leave && leave.href && now - leave.t >= 0 && now - leave.t < 3000)) {
       let repeatRedirect = false;
       try {
@@ -45,7 +56,7 @@
       box.style.cssText = 'position:fixed;z-index:2147483647;left:50%;bottom:24px;transform:translateX(-50%);max-width:90vw;padding:11px 15px;border-radius:12px;background:rgba(28,28,30,.9);color:white;font:14px/1.4 sans-serif;text-align:center';
       (document.body || document.documentElement).appendChild(box);
       let cancelled = false;
-      const cancel = () => { cancelled = true; clearTimeout(timer); box.remove(); };
+      const cancel = () => { if (cancelled) return; cancelled = true; clearTimeout(timer); box.remove(); back1min(); };
       ['pointerdown', 'touchstart'].forEach(t => addEventListener(t, cancel, { once: true, capture: true, passive: true }));
       const timer = setTimeout(() => {
         if (cancelled) return;
@@ -55,7 +66,7 @@
           q.n = q.n || 0;
           if ((q.productReturn || 0) < 3 && q.n < 15) {
             q.n++; q.productReturn = (q.productReturn || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.37.7', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
+            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.37.8', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
           }
           localStorage.removeItem('cp30leaveProduct');
           if (repeatRedirect && searched) {
@@ -73,7 +84,7 @@
   // 1.34.4 最早的診斷：腳本一開始跑就先回報一聲，之後中途壞掉也會把錯誤送出去（不含搜尋字、同步頻道）
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv'), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.37.7', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.37.8', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -154,7 +165,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.37.7';
+  const VER = '1.37.8';
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
   // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
   if (window.__cp30loader && !window.__cp30handoff) {
@@ -1260,15 +1271,27 @@
   }, true);
   // 1.37.7：SPA 不重新載入也要救回自動搜尋，攔截 history 導頁並以輪詢補漏。
   const autoSearching = () => !!(ss.get('cp30auto') || nextAt || ss.get('cp30chain'));
-  let searchHref = location.href.split('#')[0], spaHandled = false;
+  let searchHref = location.href.split('#')[0], spaHandled = false, back1minT = 0;
+  // 1.37.8：iPhone 停在別頁超過 1 分鐘就拉回搜尋頁（使用者：看商品不會超過 1 分鐘）
+  const IOS_SPA = /iPhone|iPad/.test(navigator.userAgent);
+  const back1minSpa = () => {
+    if (!IOS_SPA) return;
+    clearTimeout(back1minT);
+    back1minT = setTimeout(() => {
+      if (isSearchPagePath(location.pathname) || !autoSearching()) return;
+      log('停在 ' + location.pathname + ' 超過 1 分鐘，拉回搜尋頁');
+      location.replace(searchHref);
+    }, 60000);
+  };
   const checkSpaLeave = () => {
+    if (isSearchPagePath(location.pathname)) { searchHref = location.href.split('#')[0]; spaHandled = false; clearTimeout(back1minT); return; }
     if (spaHandled) return;
-    if (isSearchPagePath(location.pathname)) { searchHref = location.href.split('#')[0]; return; }
     if (!autoSearching()) return;
     spaHandled = true;
     // 使用者自己用手指點了商品（5 秒內）才跳走的：是故意要看，不拉回去，只記一筆
     if (lastClickEvent && lastClickEvent.isTrusted && Date.now() - lastClickEvent.t < 5000) {
-      log('手指點了商品才跳到 ' + location.pathname + '，不拉回搜尋頁');
+      log('手指點了商品才跳到 ' + location.pathname + (IOS_SPA ? '，1 分鐘後拉回搜尋頁' : '，不拉回搜尋頁'));
+      back1minSpa();
       return;
     }
     const path = location.pathname, searched = Q || new URL(searchHref, location.origin).searchParams.get('q') || '';
@@ -1293,7 +1316,7 @@
     box.style.cssText = 'position:fixed;z-index:2147483647;left:50%;bottom:24px;transform:translateX(-50%);max-width:90vw;padding:11px 15px;border-radius:12px;background:rgba(28,28,30,.9);color:white;font:14px/1.4 sans-serif;text-align:center';
     (document.body || document.documentElement).appendChild(box);
     let cancelled = false, timer;
-    const cancel = () => { cancelled = true; clearTimeout(timer); box.remove(); };
+    const cancel = () => { if (cancelled) return; cancelled = true; clearTimeout(timer); box.remove(); back1minSpa(); };
     ['pointerdown', 'touchstart'].forEach(t => addEventListener(t, cancel, { once: true, capture: true, passive: true }));
     timer = setTimeout(() => { if (!cancelled) location.replace(searchHref); }, 3000);
   };
