@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.38.0
+// @version      1.38.1
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -27,7 +27,15 @@
   const isSearchPage = /(?:^|\/)search(?:\/|$)/.test(location.pathname) || location.pathname.startsWith('/categories/');
   if (!isSearchPage) {
     const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
-    const snap = read('cp30snap'), leave = read('cp30leaveProduct'), now = Date.now();
+    let snap = read('cp30snap');
+    const leave = read('cp30leaveProduct'), now = Date.now();
+    // 1.38.1（12-05 使用者：iPhone 又停在商品頁）：抄本 cp30snap 在「不忙」的空檔會被清掉，到商品頁就什麼都不做也不回報。
+    // 另外記一個 cp30alive（搜尋頁自動搜時每 5 秒更新、按停止才清），iPhone 上抄本不能用時改用它拉回。
+    const alive = read('cp30alive');
+    const IOS0 = /iPhone|iPad/.test(navigator.userAgent);
+    const snapOk = snap && snap.href && now - snap.t <= 30 * 60000;
+    let via = snapOk ? 'snap' : '';
+    if (!snapOk && IOS0 && alive && alive.href && now - alive.t <= 30 * 60000) { snap = { t: now, href: alive.href, d: { cp30chain: '1' } }; via = 'alive'; }
     let diag = null; try { diag = JSON.parse(sessionStorage.getItem('cp30productDiag') || 'null'); } catch (e) {}
     const d = snap && snap.d || {};
     const searched = snap && snap.href ? (new URL(snap.href, location.origin).searchParams.get('q') || '') : '';
@@ -42,8 +50,22 @@
         if (q.d !== hk) { q.d = hk; q.n = 0; }
         if ((q.n || 0) < 15) {
           q.n = (q.n || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-          fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.0', ev: 'product_no_return', min: Math.round((now - snap.t) / 60000), path: redirectPath, d0: Object.keys(d).filter(k => d[k]).join(',') }) }).catch(() => {});
+          fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.1', ev: 'product_no_return', min: Math.round((now - snap.t) / 60000), path: redirectPath, d0: Object.keys(d).filter(k => d[k]).join(',') }) }).catch(() => {});
         }
+      }
+    } catch (e) {}
+    // 1.38.1：每次到非搜尋頁都回報一次判斷結果（不佔一般上限，自己每小時最多 20 次），下次停住就知道為什麼
+    try {
+      const hk = new Date().toLocaleDateString('sv') + ' ' + new Date().getHours(), q = JSON.parse(localStorage.getItem('cp30diagP') || '{}');
+      if (q.d !== hk) { q.d = hk; q.n = 0; }
+      if ((q.n || 0) < 20) {
+        q.n = (q.n || 0) + 1; localStorage.setItem('cp30diagP', JSON.stringify(q));
+        const body = JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.1', ev: 'product_page', path: redirectPath, via, running: !!running,
+          snapAge: read('cp30snap') ? Math.round((now - read('cp30snap').t) / 1000) : null, aliveAge: alive ? Math.round((now - alive.t) / 1000) : null,
+          tabRunning, leaveAge: leave ? Math.round((now - leave.t) / 1000) : null, ref: document.referrer.slice(0, 80) });
+        const u = 'https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99';
+        if (typeof GM !== 'undefined' && GM && GM.xmlHttpRequest) GM.xmlHttpRequest({ method: 'POST', url: u, data: body });
+        else fetch(u, { method: 'POST', keepalive: true, body }).catch(() => {});
       }
     } catch (e) {}
     // 1.37.8（使用者 12-04）：iPhone 自動搜時，不管是自己點進來、還是按掉了 3 秒提示，停在別頁超過 1 分鐘就拉回搜尋頁
@@ -80,7 +102,7 @@
           q.n = q.n || 0;
           if ((q.productReturn || 0) < 3 && q.n < 15) {
             q.n++; q.productReturn = (q.productReturn || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.0', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
+            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.1', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
           }
           localStorage.removeItem('cp30leaveProduct');
           if (repeatRedirect && searched) {
@@ -99,7 +121,7 @@
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   // 1.37.9：回報上限從一天 15 次改成每小時 15 次（一天 15 次到半夜就用完，Mac 看不到手機後來怎樣）
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv') + ' ' + new Date().getHours(), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.38.0', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.38.1', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -180,7 +202,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.38.0';
+  const VER = '1.38.1';
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
   // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
   if (window.__cp30loader && !window.__cp30handoff) {
@@ -812,7 +834,7 @@
     try { setTimeout(() => diag('stop'), 0); } catch (e) {}
     ss.set('cp30auto', null); ss.set('cp30count', null); ss.set('cp30sorts', null); ss.set('cp30block', null); restUntil = 0;
     if (natural && Q && kwList().includes(Q)) markDone(Q);
-    if (!natural) ss.set('cp30chain', null);   // 按停止、被擋：接著搜也一起停
+    if (!natural) { ss.set('cp30chain', null); ls.set('cp30alive', null); }   // 按停止、被擋：接著搜也一起停
     const rest = queue();
     // 1.34.5：不管是怎麼開始搜的，一個字正常翻完就自動接下一個字（使用者：跑一跑就停了），按停止才停
     if (natural && !rest.length && kwList().length) {
@@ -909,7 +931,7 @@
   };
   autoBtn.onclick = () => {
     if ((nextAt || ss.get('cp30auto')) && !confirmStop(autoBtn)) return;
-    if (nextAt) { clearTimeout(nextT); nextAt = 0; ss.set('cp30next', null); ss.set('cp30chain', null); setQueue([]); ss.set('cp30run', null); toast('已取消排隊'); update(); return; }
+    if (nextAt) { clearTimeout(nextT); nextAt = 0; ss.set('cp30next', null); ss.set('cp30chain', null); ls.set('cp30alive', null); setQueue([]); ss.set('cp30run', null); toast('已取消排隊'); update(); return; }
     if (ss.get('cp30auto')) { stopAuto('你按了停止'); return; }
     ss.set('cp30auto', '1'); ss.set('cp30count', '1'); ss.set('cp30sorts', null); log('開始：「' + Q + '」'); update(); gears(); runAuto();
   };
@@ -1308,7 +1330,12 @@
     }, 60000);
   };
   const checkSpaLeave = () => {
-    if (isSearchPagePath(location.pathname)) { searchHref = location.href.split('#')[0]; spaHandled = false; clearTimeout(back1minT); return; }
+    if (isSearchPagePath(location.pathname)) {
+      searchHref = location.href.split('#')[0]; spaHandled = false; clearTimeout(back1minT);
+      // 1.38.1：自動搜時每 5 秒記一次「這台正在自動搜、搜尋頁網址」（商品頁救援用，抄本被清掉時的備案）
+      if (autoSearching() && Date.now() - (ls.get('cp30alive', null)?.t || 0) > 5000) ls.set('cp30alive', { t: Date.now(), href: searchHref });
+      return;
+    }
     if (spaHandled) return;
     if (!autoSearching()) return;
     spaHandled = true;
