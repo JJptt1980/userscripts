@@ -2,7 +2,7 @@
 // @name         YouTube 全螢幕精簡版
 // @namespace    jjptt.youtube-fullscreen
 // @author       JJptt1980
-// @version      1.6.1
+// @version      1.6.2
 // @description  不用全螢幕也能快轉（影片左右三分之一點兩下 ±10 秒、← → ±10 秒、[ ] 調倍速）；全螢幕時：右邊窄推薦欄、上方常駐控制列（播放/±10秒/下一部/倍速到3倍/進度條/字幕），藏掉商品與推薦卡；插播廣告自動靜音 16 倍速快轉、能略過就按略過
 // @match        https://www.youtube.com/*
 // @grant        GM_addStyle
@@ -78,6 +78,7 @@
       display: flex; align-items: center; gap: 8px; padding: 0 12px;
       box-sizing: border-box; background: #111; color: #eee;
       font: 14px/1 "JJ Sans", system-ui, sans-serif;
+      contain: layout paint style;   /* 1.6.2：控制列更新時不牽動影片排版 */
     }
     #ytfs-bar button, #ytfs-bar select {
       background: #2a2a2a; color: #eee; border: 1px solid #444;
@@ -104,6 +105,7 @@
       width: ${SIDE_W}px; height: 100vh; overflow-y: auto;
       background: #111; box-sizing: border-box; padding: 6px;
       scrollbar-width: thin;
+      contain: strict;   /* 1.6.2：推薦欄重畫時不牽動影片排版 */
     }
     #ytfs-side img {
       display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover;
@@ -269,19 +271,22 @@
   function refreshBar() {
     const v = video();
     if (!v || !bar) return;
-    ui.play.textContent = v.paused ? '▶' : '⏸';
+    // 1.6.2：每一項都先比對，沒變就不碰畫面（少一次重排就少一次頓）
+    setText(ui.play, v.paused ? '▶' : '⏸');
     if (!dragging) {
-      ui.seek.value = v.duration ? Math.round(v.currentTime / v.duration * 1000) : 0;
-      ui.time.textContent = fmt(v.currentTime) + ' / ' + fmt(v.duration);
+      const pos = String(v.duration ? Math.round(v.currentTime / v.duration * 1000) : 0);
+      if (ui.seek.value !== pos) ui.seek.value = pos;
+      setText(ui.time, fmt(v.currentTime) + ' / ' + fmt(v.duration));
     }
     const ccBtn = document.querySelector('#movie_player .ytp-subtitles-button');
-    const ccOn = ccBtn && ccBtn.getAttribute('aria-pressed') === 'true';
-    ui.cc.classList.toggle('on', !!ccOn);
-    ui.cc.disabled = !ccBtn || ccBtn.style.display === 'none';
+    const ccOn = !!(ccBtn && ccBtn.getAttribute('aria-pressed') === 'true');
+    if (ui.cc.classList.contains('on') !== ccOn) ui.cc.classList.toggle('on', ccOn);
+    const ccOff = !ccBtn || ccBtn.style.display === 'none';
+    if (ui.cc.disabled !== ccOff) ui.cc.disabled = ccOff;
     if (!inAd() && v.playbackRate !== savedRate()) applyRate();
     if (tapLayer) {
-      const p = player();
-      tapLayer.style.pointerEvents = p && p.classList.contains('ad-showing') ? 'none' : 'auto';
+      const pe = inAd() ? 'none' : 'auto';
+      if (tapLayer.style.pointerEvents !== pe) tapLayer.style.pointerEvents = pe;
     }
   }
 
@@ -360,8 +365,17 @@
     const p = player();
     if (!p) return;
     const r = p.getBoundingClientRect();
-    p.style.setProperty('--ytfs-top', (BAR_H - r.top) + 'px');
-    p.style.setProperty('--ytfs-left', (-r.left) + 'px');
+    // 1.6.2：值沒變就不要寫。以前每 0.5 秒無條件寫一次，Firefox 會把 video 重新排版，
+    // 平板上看起來就是每秒頓兩下
+    setVar(p, '--ytfs-top', (BAR_H - r.top) + 'px');
+    setVar(p, '--ytfs-left', (-r.left) + 'px');
+  }
+
+  function setVar(node, name, val) {
+    if (node.style.getPropertyValue(name) !== val) node.style.setProperty(name, val);
+  }
+  function setText(node, text) {
+    if (node.textContent !== text) node.textContent = text;
   }
 
   function enter() {
@@ -378,7 +392,12 @@
     refreshBar();
     refreshSide();
     clearInterval(timer);
-    timer = setInterval(() => { place(); refreshBar(); refreshSide(); }, 500);
+    // 1.6.2：推薦欄要掃整頁的連結，很花時間，改成每 2 秒掃一次（換影片時會馬上重掃）
+    let tick = 0;
+    timer = setInterval(() => {
+      place(); refreshBar();
+      if (++tick % 4 === 0) refreshSide();
+    }, 500);
     setTimeout(() => { nudgeLayout(); place(); }, 50);
     setTimeout(() => { nudgeLayout(); place(); }, 400);
   }
