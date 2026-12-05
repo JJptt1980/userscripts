@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.38.3
+// @version      1.38.4
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -21,6 +21,8 @@
 // ==/UserScript==
 
 (() => {
+  // 1.38.4：iPhone 跳到商品頁停住（約每小時一次）：①網頁自己要跳到非搜尋頁時（不是手指點的）直接擋下並回報跳去哪；
+  //         ②心跳和回報帶上「載入器版本」（舊載入器 1.1.x 只在搜尋／分類頁啟動，商品頁上沒有腳本可以拉回）。
   // 1.38.3：酷澎頁裡嵌的小框框（廣告、追蹤）也會跑一份腳本，「我來搜」一次送 2～3 則、各自挑字：只在最外層跑。
   //         所有字今天都搜過後，兩台算出同一個「最久沒搜」的字：改成從最久沒搜的前 3 個裡依裝置代號挑；休息完一律重挑一次。
   if (window.top !== window.self) return;
@@ -56,7 +58,7 @@
         if (q.d !== hk) { q.d = hk; q.n = 0; }
         if ((q.n || 0) < 15) {
           q.n = (q.n || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-          fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.3', ev: 'product_no_return', min: Math.round((now - snap.t) / 60000), path: redirectPath, d0: Object.keys(d).filter(k => d[k]).join(',') }) }).catch(() => {});
+          fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.4', ev: 'product_no_return', min: Math.round((now - snap.t) / 60000), path: redirectPath, d0: Object.keys(d).filter(k => d[k]).join(',') }) }).catch(() => {});
         }
       }
     } catch (e) {}
@@ -66,7 +68,7 @@
       if (q.d !== hk) { q.d = hk; q.n = 0; }
       if ((q.n || 0) < 20) {
         q.n = (q.n || 0) + 1; localStorage.setItem('cp30diagP', JSON.stringify(q));
-        const body = JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.3', ev: 'product_page', path: redirectPath, via, running: !!running,
+        const body = JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.4', ev: 'product_page', path: redirectPath, via, running: !!running,
           snapAge: read('cp30snap') ? Math.round((now - read('cp30snap').t) / 1000) : null, aliveAge: alive ? Math.round((now - alive.t) / 1000) : null,
           tabRunning, leaveAge: leave ? Math.round((now - leave.t) / 1000) : null, ref: document.referrer.slice(0, 80) });
         const u = 'https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99';
@@ -108,7 +110,7 @@
           q.n = q.n || 0;
           if ((q.productReturn || 0) < 3 && q.n < 15) {
             q.n++; q.productReturn = (q.productReturn || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.3', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
+            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.4', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
           }
           localStorage.removeItem('cp30leaveProduct');
           if (repeatRedirect && searched) {
@@ -127,7 +129,7 @@
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   // 1.37.9：回報上限從一天 15 次改成每小時 15 次（一天 15 次到半夜就用完，Mac 看不到手機後來怎樣）
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv') + ' ' + new Date().getHours(), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.38.3', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.38.4', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -208,7 +210,9 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.38.3';
+  const VER = '1.38.4';
+  // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
+  const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
   // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
   if (window.__cp30loader && !window.__cp30handoff) {
@@ -1411,6 +1415,27 @@
     history[method] = function(...args) { const result = original.apply(this, args); checkSpaLeave(); return result; };
   });
   addEventListener('popstate', checkSpaLeave);
+  // 1.38.4：自動搜時，網頁自己（不是手指點的）要跳到商品頁或別的網站，直接擋下（Navigation API，Safari 新版有），
+  // 並回報要跳去哪、怎麼跳的；舊載入器在商品頁不會跑，跳過去就停住，所以要在搜尋頁這邊擋
+  try {
+    if (window.navigation && navigation.addEventListener) navigation.addEventListener('navigate', e => {
+      try {
+        if (!(ss.get('cp30auto') || nextAt || ss.get('cp30chain')) || e.hashChange || e.downloadRequest) return;
+        const u = new URL(e.destination.url);
+        const searchy = u.origin === location.origin && (/(?:^|\/)search(?:\/|$)/.test(u.pathname) || u.pathname.startsWith('/categories/'));
+        if (searchy || e.userInitiated || !e.cancelable || e.navigationType === 'reload' || e.navigationType === 'traverse') return;
+        e.preventDefault();
+        const where = (u.origin === location.origin ? '' : u.host) + u.pathname.slice(0, 60);
+        log('擋下網頁自己跳到 ' + where);
+        const hk = new Date().toLocaleDateString('sv') + ' ' + new Date().getHours(), q = ls.get('cp30diagN', {});
+        if (q.d !== hk) { q.d = hk; q.n = 0; }
+        if ((q.n || 0) < 10) {
+          q.n = (q.n || 0) + 1; ls.set('cp30diagN', q);
+          net({ method: 'POST', url: 'https://ntfy.envs.net/' + DIAG, data: JSON.stringify({ d: DEV, m: MODEL, v: VER, lv: LV, ev: 'nav_block', to: where, type: e.navigationType, kw: Q, page: +(ss.get('cp30count') || 0), vis: document.visibilityState }) });
+        }
+      } catch (er) {}
+    });
+  } catch (e) {}
   setInterval(checkSpaLeave, 1000);
 
   // 1.31.0：換字前休息中被重新載入（iPhone 常在背景重整分頁）→ 接著等、接著搜
@@ -1439,6 +1464,24 @@
   // 1.36.4：自動搜的時候，網頁上的商品連結點一下先擋住（夜裡誤觸會跳到商品頁、搜尋就停了），3 秒內再點一次才打開；
   // 腳本自己的（非手指）點擊一律擋。清單裡的「找到的」商品不受影響（那是工具列自己的連結）
   let prodArm = { card: null, t: 0 };
+  // 1.38.4：iPhone 自動搜時，任何會離開搜尋頁的連結（商品、廣告、開新分頁）一律不開：
+  // 一開就換到別的分頁或別頁，搜尋分頁被丟到背景停住；舊載入器在商品頁也不會跑，沒辦法自己回來。要看商品先按停止，或用「酷澎清單」App
+  const IOS_UA = /iPhone|iPad/.test(navigator.userAgent);
+  document.addEventListener('click', e => {
+    if (!IOS_UA || !(ss.get('cp30auto') || nextAt || ss.get('cp30chain'))) return;
+    const t0 = e.target?.nodeType === 1 ? e.target : e.target?.parentElement;
+    const a = t0?.closest?.('a[href]');
+    if (!a || a.closest('#cp30panel') || /^(javascript:|#)/i.test(a.getAttribute('href') || '')) return;
+    let u; try { u = new URL(a.href, location.href); } catch (er) { return; }
+    const searchy = u.origin === location.origin && (/(?:^|\/)search(?:\/|$)/.test(u.pathname) || u.pathname.startsWith('/categories/'));
+    if (searchy && (a.target || '_self') === '_self') return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!e.isTrusted) { log('擋下一個不是手指點的連結 ' + u.pathname.slice(0, 40)); return; }
+    log('自動搜中擋下點擊 ' + u.pathname.slice(0, 40)); toast('自動搜尋中不開商品：要看請先按停止，或用「酷澎清單」App');
+    const hk = new Date().toLocaleDateString('sv') + ' ' + new Date().getHours(), q = ls.get('cp30diagN', {});
+    if (q.d !== hk) { q.d = hk; q.n = 0; }
+    if ((q.n || 0) < 10) { q.n = (q.n || 0) + 1; ls.set('cp30diagN', q); net({ method: 'POST', url: 'https://ntfy.envs.net/' + DIAG, data: JSON.stringify({ d: DEV, m: MODEL, v: VER, lv: LV, ev: 'tap_block', to: u.pathname.slice(0, 60), blank: a.target === '_blank', kw: Q }) }); }
+  }, true);
   document.addEventListener('click', e => {
     const target = e.target?.nodeType === 1 ? e.target : e.target?.parentElement;
     const a = target?.closest?.('a[href*="/vp/products/"], a[href*="/products/"]');
@@ -1457,7 +1500,7 @@
     if (!syncOn) return;
     const last = ls.get('cp30hbAt', 0); if (Date.now() - last < 4.5 * 60000) return;
     ls.set('cp30hbAt', Date.now());
-    const body = JSON.stringify({ t: 'hb', d: DEV, m: MODEL, v: VER, state: hbState(), kw: Q || nextKw || '', id: DEV + '-hb-' + Date.now().toString(36) });
+    const body = JSON.stringify({ t: 'hb', d: DEV, m: MODEL, v: VER, lv: LV, state: hbState(), kw: Q || nextKw || '', id: DEV + '-hb-' + Date.now().toString(36) });
     HOSTS.forEach(h => post(h + '/' + SYNC, body, () => {}));
   };
   setTimeout(beatHb, 5000); setInterval(beatHb, 60000);
@@ -1520,7 +1563,7 @@
     if (!diagQuota()) return;
     try {
       const st = ls.get('cp30stop', null);
-      const body = { d: DEV, m: MODEL, v: VER, ev, sync: syncOn, loader: !!window.__cp30loader, vis: document.visibilityState,
+      const body = { d: DEV, m: MODEL, v: VER, lv: LV, ev, sync: syncOn, loader: !!window.__cp30loader, vis: document.visibilityState,
         auto: !!ss.get('cp30auto'), chain: !!ss.get('cp30chain'), next: nextAt ? Math.round((nextAt - Date.now()) / 1000) : 0,
         page: +(ss.get('cp30count') || 0), stop: st ? [Math.round((Date.now() - st.t) / 60000), String(st.m).replace(/「[^」]*」/g, '「…」')] : null,
         log: ls.get('cp30log', []).slice(-6).map(([t, m]) => [Math.round((Date.now() - t) / 1000), String(m).replace(/「[^」]*」/g, '「…」').slice(0, 60)]),
