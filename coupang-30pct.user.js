@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.38.2
+// @version      1.38.3
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
 // @run-at       document-idle
+// @noframes
 // @updateURL    https://raw.githubusercontent.com/JJptt1980/userscripts/main/coupang-30pct.user.js
 // @downloadURL  https://raw.githubusercontent.com/JJptt1980/userscripts/main/coupang-30pct.user.js
 // @grant        GM_openInTab
@@ -20,6 +21,9 @@
 // ==/UserScript==
 
 (() => {
+  // 1.38.3：酷澎頁裡嵌的小框框（廣告、追蹤）也會跑一份腳本，「我來搜」一次送 2～3 則、各自挑字：只在最外層跑。
+  //         所有字今天都搜過後，兩台算出同一個「最久沒搜」的字：改成從最久沒搜的前 3 個裡依裝置代號挑；休息完一律重挑一次。
+  if (window.top !== window.self) return;
   // 1.38.2：兩台搶同一個字——換字前先收一次頻道再決定；開搜後才發現別台先搶了就讓出、換下一個字。
   //         同步訊息不再重送：送出中的 2.5 分鐘內不重送、收頻道時看到自己的訊息就算送到；換字的「我來搜」只送一次。
   // 1.37.9：搜尋分頁在背景超過 2 分鐘沒更新時，商品頁也會拉回（原本停住不說原因）；回報上限改每小時 15 次。
@@ -31,7 +35,7 @@
     const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
     let snap = read('cp30snap');
     const leave = read('cp30leaveProduct'), now = Date.now();
-    // 1.38.2（12-05 使用者：iPhone 又停在商品頁）：抄本 cp30snap 在「不忙」的空檔會被清掉，到商品頁就什麼都不做也不回報。
+    // 1.38.1（12-05 使用者：iPhone 又停在商品頁）：抄本 cp30snap 在「不忙」的空檔會被清掉，到商品頁就什麼都不做也不回報。
     // 另外記一個 cp30alive（搜尋頁自動搜時每 5 秒更新、按停止才清），iPhone 上抄本不能用時改用它拉回。
     const alive = read('cp30alive');
     const IOS0 = /iPhone|iPad/.test(navigator.userAgent);
@@ -52,17 +56,17 @@
         if (q.d !== hk) { q.d = hk; q.n = 0; }
         if ((q.n || 0) < 15) {
           q.n = (q.n || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-          fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.2', ev: 'product_no_return', min: Math.round((now - snap.t) / 60000), path: redirectPath, d0: Object.keys(d).filter(k => d[k]).join(',') }) }).catch(() => {});
+          fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.3', ev: 'product_no_return', min: Math.round((now - snap.t) / 60000), path: redirectPath, d0: Object.keys(d).filter(k => d[k]).join(',') }) }).catch(() => {});
         }
       }
     } catch (e) {}
-    // 1.38.2：每次到非搜尋頁都回報一次判斷結果（不佔一般上限，自己每小時最多 20 次），下次停住就知道為什麼
+    // 1.38.1：每次到非搜尋頁都回報一次判斷結果（不佔一般上限，自己每小時最多 20 次），下次停住就知道為什麼
     try {
       const hk = new Date().toLocaleDateString('sv') + ' ' + new Date().getHours(), q = JSON.parse(localStorage.getItem('cp30diagP') || '{}');
       if (q.d !== hk) { q.d = hk; q.n = 0; }
       if ((q.n || 0) < 20) {
         q.n = (q.n || 0) + 1; localStorage.setItem('cp30diagP', JSON.stringify(q));
-        const body = JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.2', ev: 'product_page', path: redirectPath, via, running: !!running,
+        const body = JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.3', ev: 'product_page', path: redirectPath, via, running: !!running,
           snapAge: read('cp30snap') ? Math.round((now - read('cp30snap').t) / 1000) : null, aliveAge: alive ? Math.round((now - alive.t) / 1000) : null,
           tabRunning, leaveAge: leave ? Math.round((now - leave.t) / 1000) : null, ref: document.referrer.slice(0, 80) });
         const u = 'https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99';
@@ -104,7 +108,7 @@
           q.n = q.n || 0;
           if ((q.productReturn || 0) < 3 && q.n < 15) {
             q.n++; q.productReturn = (q.productReturn || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.2', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
+            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.3', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
           }
           localStorage.removeItem('cp30leaveProduct');
           if (repeatRedirect && searched) {
@@ -123,7 +127,7 @@
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   // 1.37.9：回報上限從一天 15 次改成每小時 15 次（一天 15 次到半夜就用完，Mac 看不到手機後來怎樣）
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv') + ' ' + new Date().getHours(), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.38.2', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.38.3', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -204,7 +208,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.38.2';
+  const VER = '1.38.3';
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
   // 1.34.11：手機裡已經存著更新的版本（上面「檢查新版」存的），就改跑那份、這份不跑（GitHub 快取會讓自動更新版拿到舊版）
   if (window.__cp30loader && !window.__cp30handoff) {
@@ -266,7 +270,7 @@
     const box0 = outbox(), now0 = Date.now();
     box.forEach(x => HOSTS.forEach(h => {
       if (x.ok && x.ok[h]) return;
-      if (x.tr && now0 - (x.tr[h] || 0) < 150000) return;   // 1.38.2：送出中（換頁時回應常收不到），2.5 分鐘內不重送
+      if (x.tr && now0 - (x.tr[h] || 0) < 150000) return;   // 1.38.3：送出中（換頁時回應常收不到），2.5 分鐘內不重送
       const it0 = box0.find(y => y.ev.id === x.ev.id); if (it0) it0.tr = { ...(it0.tr || {}), [h]: now0 };
       pending++;
       post(h + '/' + SYNC, JSON.stringify(x.ev), ok => {
@@ -279,7 +283,7 @@
     if (pending) ls.set('cp30outbox', box0.concat(outbox().filter(y => !box0.some(z => z.ev.id === y.ev.id))));
     if (!pending) flushing = false;
   };
-  // 1.38.2：收頻道時看到自己送的那則，就記成「那台已送到」（不用等回應）
+  // 1.38.3：收頻道時看到自己送的那則，就記成「那台已送到」（不用等回應）
   const syncAck = (id, h) => {
     const cur = outbox(), it = cur.find(y => y.ev.id === id); if (!it || (it.ok && it.ok[h])) return;
     it.ok = { ...(it.ok || {}), [h]: 1 };
@@ -323,7 +327,7 @@
       log('同步：' + ev.d + (ev.t === 'clear' ? ' 清空清單' : ' 刪掉 ' + ev.x.length + ' 樣'));
     } else if (ev.t === 'done' && typeof ev.kw === 'string') {
       if (ev._t) kwSeen(ev.kw, ev._t);
-      // 1.38.2 讓出：這台正在搜的字，別台比這台早搶（或同時搶、代號較小），這台就換下一個字
+      // 1.38.3 讓出：這台正在搜的字，別台比這台早搶（或同時搶、代號較小），這台就換下一個字
       const cl = ls.get('cp30claim', null);
       if (ev.day === today() && ev.kw === Q && cl && cl.kw === Q && ss.get('cp30auto') && Date.now() - cl.t < 15 * 60000 && ev._t &&
           (ev._t < cl.t - 2000 || (Math.abs(ev._t - cl.t) <= 2000 && String(ev.d) < DEV))) {
@@ -389,8 +393,9 @@
       const h = [...DEV].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
       return fl[h % Math.min(3, fl.length)];
     }
-    const m = ls.get('cp30kwt', {}), pool = kws.length > 1 ? kws.filter(k => k !== skip) : kws;
-    return pool.reduce((a, b) => ((m[b] || 0) < (m[a] || 0) ? b : a));
+    const m = ls.get('cp30kwt', {}), pool = (kws.length > 1 ? kws.filter(k => k !== skip) : kws).slice().sort((a, b) => (m[a] || 0) - (m[b] || 0));
+    const h = [...DEV].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+    return pool[h % Math.min(3, pool.length)];   // 1.38.3：最久沒搜的前 3 個裡依裝置代號挑，兩台不會算出同一個
   };
   const Q = new URL(location.href).searchParams.get('q') || '';   // 這頁搜的字
   // 一次性修正（2026-11-25）：Claude 在 X200 Pro 測試時誤刪了清單裡的 1 樣（使用者確認不是自己刪的），
@@ -842,7 +847,7 @@
   };
   let goingKw = '', goingT = 0;
   const goKeyword = kw => {
-    if (goingKw === kw && Date.now() - goingT < 10000) return;   // 1.38.2：同一個字 10 秒內只走一次（以前「我來搜」會送兩則）
+    if (goingKw === kw && Date.now() - goingT < 10000) return;   // 1.38.3：同一個字 10 秒內只走一次（以前「我來搜」會送兩則）
     goingKw = kw; goingT = Date.now();
     ls.set('cp30claim', { kw, t: Date.now() });
     lsStr.set('cp30kwlast', kw);   // 記下搜到哪個，中斷後可從這裡接著搜
@@ -885,12 +890,12 @@
       const go = () => {
         if (!nextAt) { ss.set('cp30next', null); return; }
         if (Date.now() < nextAt || panelKind() === 'list') { update(); nextT = setTimeout(go, 1000); return; }
-        // 1.38.2：休息完先收一次頻道、等 4 秒，看別台剛剛有沒有搶這個字，再決定搜哪個
+        // 1.38.3：休息完先收一次頻道、等 4 秒，看別台剛剛有沒有搶這個字，再決定搜哪個
         if (syncOn && !polled) { polled = Date.now(); try { syncPoll(); } catch (e) {} nextT = setTimeout(go, 4000); return; }
         nextAt = 0; ss.set('cp30next', null);
         let k = kw;
         if (ss.get('cp30chain')) {   // 休息時別台搜了這個字、還有今天沒人搜的：換那個
-          const p = pickNext(); if (doneToday(k) && p && !doneToday(p)) k = p;
+          const p = pickNext(Q); if (p) k = p;   // 1.38.3：剛收過頻道，一律照最新狀況重挑（別台剛搶的字會排到後面）
         } else if (doneToday(k)) {   // 休息時別台已經搶先搜了：換下一個沒人搜的字
           const r = queue(); while (r.length && doneToday(r[0])) r.shift();
           if (!r.length) { setQueue([]); toast('排隊的字今天都搜過了'); update(); return; }
@@ -1361,7 +1366,7 @@
   const checkSpaLeave = () => {
     if (isSearchPagePath(location.pathname)) {
       searchHref = location.href.split('#')[0]; spaHandled = false; clearTimeout(back1minT);
-      // 1.38.2：自動搜時每 5 秒記一次「這台正在自動搜、搜尋頁網址」（商品頁救援用，抄本被清掉時的備案）
+      // 1.38.1：自動搜時每 5 秒記一次「這台正在自動搜、搜尋頁網址」（商品頁救援用，抄本被清掉時的備案）
       if (autoSearching() && Date.now() - (ls.get('cp30alive', null)?.t || 0) > 5000) ls.set('cp30alive', { t: Date.now(), href: searchHref });
       return;
     }
