@@ -29,9 +29,13 @@ button.x{flex:none;min-width:56px;min-height:44px;border:0;border-radius:10px;ba
 #toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:#1d1d1f;color:#fff;border-radius:12px;padding:12px 14px;display:none;align-items:center;justify-content:space-between;gap:10px;font-size:15px}
 #toast button{border:0;background:none;color:#0a84ff;font:inherit;font-weight:600;min-height:44px;padding:0 6px}
 .empty{color:var(--sub);margin-top:24px}
+#dev{margin-top:10px;display:grid;gap:6px}
+.d{background:var(--card);border-radius:12px;padding:8px 12px;font-size:14px}
+.d b{font-weight:600}.d .s{color:var(--sub);font-size:12px}.d.bad{color:var(--red)}
 </style></head><body>
 <header><h1>酷澎清單</h1><span id="sum"></span></header>
 <div id="info"></div>
+<div id="dev"></div>
 <main id="list"></main>
 <div id="toast"><span id="tmsg"></span><button id="undo">復原</button></div>
 <script>
@@ -81,7 +85,33 @@ async function fetchHost(h) {
   const ts = Object.keys(by).map(Number).sort((a, b) => b - a).find(t => Object.keys(by[t].parts).length === by[t].c);
   return ts ? { ts, items: [].concat(...Array.from({ length: by[ts].c }, (_, i) => by[ts].parts[i])) } : null;
 }
+// 12-06 使用者：看不懂現在哪台跑哪一版。從同步頻道讀每台手機最新的心跳，寫成「誰｜在做什麼｜幾分鐘前｜腳本版本（是不是最新）」
+const SRC = 'https://raw.githubusercontent.com/JJptt1980/coupang-30pct/main/coupang-30pct.user.js';
+let latest = '';
+async function loadDev() {
+  if (!T) return;
+  try { if (!latest) latest = ((await (await fetch(SRC + '?t=' + Math.floor(Date.now() / 6e5), { cache: 'no-store' })).text()).match(/@version\s+(\S+)/) || [])[1] || ''; } catch (e) {}
+  const last = {};
+  for (const h of HOSTS) {
+    try {
+      (await (await fetch(h + '/' + T + '/json?poll=1&since=3h', { cache: 'no-store' })).text()).split('\n').forEach(line => {
+        try { const m = JSON.parse(line), e = JSON.parse(m.message);
+          if (e.t !== 'hb' || !String(e.d || '').startsWith('phone')) return;
+          if (!last[e.d] || last[e.d].time < m.time) last[e.d] = { time: m.time, e }; } catch (err) {}
+      });
+    } catch (e) {}
+  }
+  const rows = Object.values(last).sort((a, b) => String(a.e.m).localeCompare(String(b.e.m)));
+  $('dev').innerHTML = rows.map(({ time, e }) => {
+    const min = Math.round((Date.now() / 1000 - time) / 60), stale = min > 15;
+    const name = String(e.m || e.d).replace(/（.*）/, '');
+    const ver = e.v ? '腳本 ' + e.v + (latest ? (e.v === latest ? '（最新）' : '（最新是 ' + latest + '，一小時內會自己換）') : '') : '';
+    const what = stale ? '⚠️ ' + min + ' 分鐘沒消息，可能停了' : (e.state || '') + (e.kw ? '「' + esc(e.kw) + '」' : '') + '・' + (min < 1 ? '剛剛' : min + ' 分鐘前');
+    return '<div class="d' + (stale ? ' bad' : '') + '"><b>' + esc(name) + '</b>　' + what + '<div class="s">' + esc(ver) + '</div></div>';
+  }).join('');
+}
 async function load() {
+  loadDev();
   if (!T) { render(); return; }
   const got = (await Promise.all(HOSTS.map(h => fetchHost(h).catch(() => undefined))));
   const ok = got.filter(g => g !== undefined);
