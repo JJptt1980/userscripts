@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.38.9
+// @version      1.38.10
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -59,7 +59,7 @@
         if (q.d !== hk) { q.d = hk; q.n = 0; }
         if ((q.n || 0) < 15) {
           q.n = (q.n || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-          fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.9', ev: 'product_no_return', min: Math.round((now - snap.t) / 60000), path: redirectPath, d0: Object.keys(d).filter(k => d[k]).join(',') }) }).catch(() => {});
+          fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.10', ev: 'product_no_return', min: Math.round((now - snap.t) / 60000), path: redirectPath, d0: Object.keys(d).filter(k => d[k]).join(',') }) }).catch(() => {});
         }
       }
     } catch (e) {}
@@ -69,7 +69,7 @@
       if (q.d !== hk) { q.d = hk; q.n = 0; }
       if ((q.n || 0) < 20) {
         q.n = (q.n || 0) + 1; localStorage.setItem('cp30diagP', JSON.stringify(q));
-        const body = JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.9', ev: 'product_page', path: redirectPath, via, running: !!running,
+        const body = JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.10', ev: 'product_page', path: redirectPath, via, running: !!running,
           snapAge: read('cp30snap') ? Math.round((now - read('cp30snap').t) / 1000) : null, aliveAge: alive ? Math.round((now - alive.t) / 1000) : null,
           tabRunning, leaveAge: leave ? Math.round((now - leave.t) / 1000) : null, ref: document.referrer.slice(0, 80) });
         const u = 'https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99';
@@ -111,7 +111,7 @@
           q.n = q.n || 0;
           if ((q.productReturn || 0) < 3 && q.n < 15) {
             q.n++; q.productReturn = (q.productReturn || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.9', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
+            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.10', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
           }
           localStorage.removeItem('cp30leaveProduct');
           if (repeatRedirect && searched) {
@@ -130,7 +130,7 @@
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   // 1.37.9：回報上限從一天 15 次改成每小時 15 次（一天 15 次到半夜就用完，Mac 看不到手機後來怎樣）
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv') + ' ' + new Date().getHours(), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.38.9', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.38.10', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -211,7 +211,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.38.9';
+  const VER = '1.38.10';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -1627,6 +1627,24 @@
         } catch (e) {}
       }, 8000);
     }
+  } catch (e) {}
+  // 1.38.10 停擺回報：12-06 老婆 14:58、Lalo 15:56 換字後都整整停 2～3 小時、什麼回報都沒有，18:30 才一起恢復。
+  //          頁面一回來就翻自己的紀錄，找出「兩筆紀錄隔超過 10 分鐘」的空檔，把空檔前後的紀錄（含時間）送到診斷頻道，每個空檔只送一次
+  try {
+    setTimeout(() => {
+      try {
+        const L = ls.get('cp30log', []), sent = ls.get('cp30gapSent', 0), now = Date.now();
+        for (let i = 1; i < L.length; i++) {
+          const a = L[i - 1][0], b = L[i][0];
+          if (b - a < 10 * 60000 || b <= sent || now - b > 24 * 3600000) continue;
+          const fmt = ([t, m]) => new Date(t).toTimeString().slice(0, 8) + ' ' + String(m).replace(/「[^」]*」/g, '「…」').slice(0, 50);
+          const rows = L.slice(Math.max(0, i - 8), i + 4).map(fmt);
+          if (!diagQuota()) return;
+          net({ method: 'POST', url: 'https://ntfy.envs.net/' + DIAG, data: JSON.stringify({ d: DEV, m: MODEL, v: VER, ev: 'gap', min: Math.round((b - a) / 60000), from: fmt(L[i - 1]).slice(0, 8), rows }).slice(0, 3900) });
+          ls.set('cp30gapSent', b);
+        }
+      } catch (e) {}
+    }, 12000);
   } catch (e) {}
   // 1.36.1：不再定時報平安（每天 250 則的額度要留給同步），只在停下來、出錯時報
   if (rocketDone()) startAuto();
