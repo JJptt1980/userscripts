@@ -2,9 +2,10 @@
 // @name         YouTube 全螢幕精簡版
 // @namespace    jjptt.youtube-fullscreen
 // @author       JJptt1980
-// @version      1.6.3
-// @description  不用全螢幕也能快轉（影片左右三分之一點兩下 ±10 秒、← → ±10 秒、[ ] 調倍速）；全螢幕時：右邊窄推薦欄、上方常駐控制列（播放/±10秒/下一部/倍速到3倍/進度條/字幕），藏掉商品與推薦卡；插播廣告自動靜音 16 倍速快轉、能略過就按略過
+// @version      1.7.0
+// @description  不用全螢幕也能快轉（影片左右三分之一點兩下 ±10 秒、← → ±10 秒、[ ] 調倍速）；全螢幕時：右邊窄推薦欄、上方常駐控制列（播放/±10秒/上一部/下一部/倍速滑桿/進度條/字幕/隨機），平板點影片直接全螢幕、播放清單右側顯示清單且預設隨機；S 鍵切 3 倍速，藏掉商品與推薦卡；插播廣告自動靜音 16 倍速快轉、能略過就按略過
 // @match        https://www.youtube.com/*
+// @match        https://m.youtube.com/*
 // @grant        GM_addStyle
 // @run-at       document-idle
 // @updateURL    https://raw.githubusercontent.com/JJptt1980/userscripts/main/youtube-fullscreen.user.js
@@ -13,6 +14,14 @@
 
 (function () {
   'use strict';
+
+  // 1.7.0：桌面捷徑開的是手機版 m.youtube.com（每頁影片少、版面不同、篡改猴腳本也沒套到），
+  //   直接換成跟 Firefox 點進去一樣的電腦版
+  if (location.hostname === 'm.youtube.com') {
+    const q = new URLSearchParams(location.search); q.set('app', 'desktop');
+    location.replace('https://www.youtube.com' + location.pathname + '?' + q + location.hash);
+    return;
+  }
 
   // 觸控裝置（平板）：按鈕加大、縮圖下顯示標題等；電腦（滑鼠）完全不受影響
   const TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -112,6 +121,7 @@
       border-radius: 6px; margin-bottom: 6px; cursor: pointer; background: #222;
     }
     #ytfs-side img:hover { outline: 2px solid #f00; }
+    #ytfs-side img.cur { outline: 3px solid #f00; }
   `);
 
   if (TOUCH) GM_addStyle(`
@@ -144,6 +154,20 @@
     #ytfs-time { font-size: 16px; color: #fff; min-width: 0; align-self: center; white-space: nowrap; }
     /* 10. 倍速 −／＋ */
     #ytfs-rate { min-width: 52px; text-align: center; font-size: 16px; color: #fff; align-self: center; font-variant-numeric: tabular-nums; }
+    /* 1.7.0：點中間倍速數字跳出滑桿 */
+    #ytfs-rate { height: 44px; line-height: 44px; border-radius: 10px; background: #2a2a2a; border: 1px solid #444; padding: 0 6px; cursor: pointer; }
+    #ytfs-ratepop {
+      position: fixed; z-index: 2147483002; top: ${BAR_H + 8}px; width: 420px; box-sizing: border-box;
+      padding: 14px 18px 10px; border-radius: 14px; background: rgba(20,20,20,.95); color: #fff;
+      font: 16px/1 "JJ Sans", system-ui, sans-serif; display: none;
+    }
+    #ytfs-ratepop.show { display: block; }
+    #ytfs-ratepop .v { text-align: center; font-size: 20px; font-weight: 600; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+    #ytfs-ratepop input { width: 100%; height: 44px; margin: 0; accent-color: #f00; }
+    #ytfs-ratepop .ticks { display: flex; justify-content: space-between; font-size: 12px; color: #aaa; }
+    #ytfs-side .ytfs-item.cur img { outline: 3px solid #f00; }
+    #ytfs-side .ytfs-item.cur .ytfs-t { color: #fff; font-weight: 600; }
+    #ytfs-bar input[type=range] { min-width: 120px; }
     /* 3、12. 縮圖下兩行標題、間距 8、圓角 8 */
     #ytfs-side { padding: 8px; }
     #ytfs-side .ytfs-item { margin-bottom: 12px; cursor: pointer; }
@@ -209,6 +233,41 @@
     applyRate();
   }
 
+  // 1.7.0：直接叫 YouTube 播放器做事（字幕、上一部、下一部），不再點被藏起來的原生按鈕（平板上點了沒反應）
+  function api() { const p = player(); return p && (p.wrappedJSObject || p); }
+  function call(name, ...args) {
+    try { const a = api(); if (a && typeof a[name] === 'function') { return { r: a[name](...args) }; } } catch (e) {}
+    return null;
+  }
+  function setRate(r) {
+    localStorage.setItem(RATE_KEY, String(r));
+    const v = video(); if (v && !inAd()) v.playbackRate = r;
+    applyRate();
+  }
+  function listId() {
+    const l = new URLSearchParams(location.search).get('list');
+    return l && !/^RD/.test(l) ? l : null;   // RD 開頭是 YouTube 自動合輯，不算播放清單
+  }
+  function goNext() {
+    if (!call('nextVideo')) clickNative('.ytp-next-button');
+  }
+  function goPrev() {
+    if (listId()) { if (!call('previousVideo')) clickNative('.ytp-prev-button'); }
+    else history.back();
+  }
+  function ccIsOn() {
+    const r = call('isSubtitlesOn');
+    if (r) return !!r.r;
+    const b = document.querySelector('#movie_player .ytp-subtitles-button');
+    return !!(b && b.getAttribute('aria-pressed') === 'true');
+  }
+  function toggleCC() {
+    const before = ccIsOn();
+    if (!call('toggleSubtitles')) clickNative('.ytp-subtitles-button');
+    // 有些影片 toggleSubtitles 沒動作，改用另一個方法補一次
+    setTimeout(() => { if (ccIsOn() === before) call('toggleSubtitlesOn'); refreshBar(); }, 250);
+  }
+
   function clickNative(sel) {
     const b = document.querySelector('#movie_player ' + sel);
     if (b) b.click();
@@ -227,8 +286,10 @@
     const fwd = el('button', { title: '快轉 10 秒' }, '+10');
     fwd.onclick = () => { const v = video(); if (v) v.currentTime = Math.min(v.duration || 0, v.currentTime + 10); };
 
+    const prev = el('button', { title: '上一部' }, '⏮');
+    prev.onclick = goPrev;
     const next = el('button', { title: '下一部' }, '⏭');
-    next.onclick = () => clickNative('.ytp-next-button');
+    next.onclick = goNext;
 
     ui.seek = el('input', { type: 'range', min: 0, max: 1000, value: 0, step: 1, title: '拖拉跳到想看的地方' });
     ui.seek.addEventListener('input', () => {
@@ -248,7 +309,8 @@
     if (TOUCH) {
       const minus = el('button', { title: '慢一點' }, '−');
       minus.onclick = () => stepRate(-1);
-      ui.rate = el('span', { id: 'ytfs-rate' }, '1x');
+      ui.rate = el('span', { id: 'ytfs-rate', title: '點一下用滑桿選倍速' }, '1x');
+      ui.rate.onclick = e => { e.stopPropagation(); toggleRatePop(); };
       const plus = el('button', { title: '快一點' }, '＋');
       plus.onclick = () => stepRate(1);
       speedParts = [minus, ui.rate, plus];
@@ -260,12 +322,15 @@
     }
 
     ui.cc = el('button', { title: '字幕開 / 關' }, '字幕');
-    ui.cc.onclick = () => { clickNative('.ytp-subtitles-button'); setTimeout(refreshBar, 150); };
+    ui.cc.onclick = toggleCC;
+
+    ui.shuf = el('button', { title: '播放清單隨機播放 開／關' }, '🔀');
+    ui.shuf.onclick = () => { setShufflePref(!shufflePref()); syncShuffle(); refreshBar(); };
 
     const exit = el('button', { id: 'ytfs-exit', title: '離開全螢幕（也可以按 Esc）' }, '✕ 離開');
     exit.onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); };
 
-    bar.append(ui.play, back, fwd, next, ui.seek, ui.time, ...speedParts, ui.cc, exit);
+    bar.append(ui.play, back, fwd, prev, next, ui.seek, ui.time, ...speedParts, ui.shuf, ui.cc, exit);
   }
 
   function refreshBar() {
@@ -278,16 +343,46 @@
       if (ui.seek.value !== pos) ui.seek.value = pos;
       setText(ui.time, fmt(v.currentTime) + ' / ' + fmt(v.duration));
     }
-    const ccBtn = document.querySelector('#movie_player .ytp-subtitles-button');
-    const ccOn = !!(ccBtn && ccBtn.getAttribute('aria-pressed') === 'true');
+    const ccOn = ccIsOn();
     if (ui.cc.classList.contains('on') !== ccOn) ui.cc.classList.toggle('on', ccOn);
-    const ccOff = !ccBtn || ccBtn.style.display === 'none';
-    if (ui.cc.disabled !== ccOff) ui.cc.disabled = ccOff;
+    const inList = !!listId();
+    if (ui.shuf.hidden === inList) ui.shuf.hidden = !inList;
+    const sh = shufflePref();
+    if (ui.shuf.classList.contains('on') !== sh) ui.shuf.classList.toggle('on', sh);
     if (!inAd() && v.playbackRate !== savedRate()) applyRate();
     if (tapLayer) {
       const pe = inAd() ? 'none' : 'auto';
       if (tapLayer.style.pointerEvents !== pe) tapLayer.style.pointerEvents = pe;
     }
+  }
+
+  let ratePop = null, ratePopT = null;
+  function toggleRatePop() {
+    if (!ratePop) {
+      ratePop = el('div', { id: 'ytfs-ratepop' });
+      const val = el('div', { className: 'v' });
+      const rng = el('input', { type: 'range', min: 0, max: SPEEDS.length - 1, step: 1 });
+      const ticks = el('div', { className: 'ticks' });
+      ['0.5x', '1x', '1.5x', '2x', '2.5x', '3x'].forEach(t => ticks.appendChild(el('span', {}, t)));
+      ratePop.append(val, rng, ticks);
+      const show = () => { val.textContent = SPEEDS[rng.value] + ' 倍速'; };
+      rng.addEventListener('input', () => { show(); setRate(SPEEDS[rng.value]); keepPop(); });
+      ratePop.addEventListener('click', e => e.stopPropagation());
+      ratePop._sync = () => { rng.value = String(Math.max(0, SPEEDS.indexOf(savedRate()))); show(); };
+      document.addEventListener('click', () => ratePop.classList.remove('show'));
+    }
+    const host = document.fullscreenElement || document.body;
+    if (ratePop.parentNode !== host) host.appendChild(ratePop);
+    if (ratePop.classList.contains('show')) { ratePop.classList.remove('show'); return; }
+    ratePop._sync();
+    const r = ui.rate.getBoundingClientRect();
+    ratePop.style.left = Math.max(8, Math.min(innerWidth - 428, r.left + r.width / 2 - 210)) + 'px';
+    ratePop.classList.add('show');
+    keepPop();
+  }
+  function keepPop() {   // 3 秒沒動就自己收起來
+    clearTimeout(ratePopT);
+    ratePopT = setTimeout(() => ratePop && ratePop.classList.remove('show'), 3000);
   }
 
   function currentId() {
@@ -307,16 +402,19 @@
     const cur = currentId();
     const seen = new Set();
     const items = [];
-    document.querySelectorAll('#secondary a[href*="/watch?v="], #related a[href*="/watch?v="]').forEach(a => {
+    // 1.7.0：在播放清單裡，右邊放「這個清單的影片」（跟 YouTube 一樣），目前這部用紅框標出來
+    const plLinks = listId() ? document.querySelectorAll('ytd-playlist-panel-renderer#playlist ytd-playlist-panel-video-renderer a#wc-endpoint') : [];
+    const inList = plLinks.length > 0;
+    (inList ? plLinks : document.querySelectorAll('#secondary a[href*="/watch?v="], #related a[href*="/watch?v="]')).forEach(a => {
       const id = new URL(a.href, location.origin).searchParams.get('v');
-      if (!id || id === cur || seen.has(id)) return;
+      if (!id || (!inList && id === cur) || seen.has(id)) return;
       seen.add(id);
-      const box = a.closest('yt-lockup-view-model, ytd-compact-video-renderer') || a;
+      const box = a.closest('ytd-playlist-panel-video-renderer, yt-lockup-view-model, ytd-compact-video-renderer') || a;
       const titleNode = box.querySelector('h3, #video-title, [title]');
       const title = (titleNode && (titleNode.getAttribute('title') || titleNode.textContent) || a.getAttribute('aria-label') || '').trim();
       items.push({ id, title, a });
     });
-    const key = items.map(i => i.id).join(',');
+    const key = items.map(i => i.id).join(',') + '|' + cur;
     if (side.dataset.key === key) return;
     side.dataset.key = key;
     side.replaceChildren();
@@ -328,20 +426,84 @@
       const go = () => {
         if (sideMoved) return;
         if (document.contains(it.a)) it.a.click();
-        else location.href = '/watch?v=' + it.id;
+        else location.href = '/watch?v=' + it.id + (listId() ? '&list=' + listId() : '');
       };
+      const isCur = inList && it.id === cur;
       if (TOUCH) {
         img.title = '';
-        const item = el('div', { className: 'ytfs-item' });
+        const item = el('div', { className: 'ytfs-item' + (isCur ? ' cur' : '') });
         item.append(img, el('div', { className: 'ytfs-t' }, it.title));
         item.onclick = go;
         side.appendChild(item);
       } else {
+        if (isCur) img.classList.add('cur');
         img.onclick = go;
         side.appendChild(img);
       }
     });
+    const c = side.querySelector('.cur');
+    if (c) side.scrollTop = Math.max(0, c.offsetTop - 80);
   }
+
+  // ---- 1.7.0：播放清單預設隨機播放（可用控制列的 🔀 關掉），不要每次都從第一部開始 ----
+  const SHUF_KEY = 'ytfs-shuffle';
+  function shufflePref() { return localStorage.getItem(SHUF_KEY) !== '0'; }   // 沒設過＝隨機
+  function setShufflePref(on) { localStorage.setItem(SHUF_KEY, on ? '1' : '0'); }
+  function nativeShuffleBtn() {
+    const panel = document.querySelector('ytd-playlist-panel-renderer#playlist');
+    if (!panel) return null;
+    return [...panel.querySelectorAll('button[aria-pressed]')].find(b => /shuffle|隨機|随机/i.test(b.getAttribute('aria-label') || ''));
+  }
+  // 讓 YouTube 自己的「隨機排序播放清單」跟我們的設定一致；回傳 true＝已經對上
+  function syncShuffle() {
+    const b = nativeShuffleBtn();
+    if (!b) return false;
+    const on = b.getAttribute('aria-pressed') === 'true';
+    if (on !== shufflePref()) b.click();
+    return true;
+  }
+  let shufTimers = [];
+  function handlePlaylist() {
+    shufTimers.forEach(clearTimeout); shufTimers = [];
+    const l = listId();
+    if (!l || location.pathname !== '/watch') return;
+    let tries = 0;
+    const step = () => {
+      if (listId() !== l) return;
+      if (!syncShuffle()) { if (++tries < 20) shufTimers.push(setTimeout(step, 500)); return; }
+      // 剛打開這個清單（從第 1 部開始）而且要隨機：隨便跳到清單裡的一部
+      const idx = parseInt(new URLSearchParams(location.search).get('index') || '1', 10);
+      const done = sessionStorage.getItem('ytfs-shuf-start') === l;
+      if (!shufflePref() || done || idx > 1) { sessionStorage.setItem('ytfs-shuf-start', l); return; }
+      sessionStorage.setItem('ytfs-shuf-start', l);
+      const links = [...document.querySelectorAll('ytd-playlist-panel-renderer#playlist ytd-playlist-panel-video-renderer a#wc-endpoint')]
+        .filter(a => new URL(a.href, location.origin).searchParams.get('v') !== currentId());
+      if (links.length) links[Math.floor(Math.random() * links.length)].click();
+    };
+    shufTimers.push(setTimeout(step, 300));
+  }
+
+  // ---- 1.7.0：平板點影片就直接全螢幕 ----
+  //   瀏覽器規定全螢幕要在「使用者剛點過」的幾秒內才能開，所以點縮圖時記下時間，影片一出來就按全螢幕
+  let wantFs = 0;
+  function tryFs() {
+    if (!wantFs || document.fullscreenElement || Date.now() - wantFs > 4500) { wantFs = 0; return; }
+    const btn = document.querySelector('#movie_player .ytp-fullscreen-button');
+    const v = video();
+    if (location.pathname === '/watch' && btn && v && v.readyState >= 1) {
+      wantFs = 0;
+      if (!call('toggleFullscreen')) btn.click();
+      return;
+    }
+    setTimeout(tryFs, 150);
+  }
+  if (TOUCH) document.addEventListener('click', e => {
+    if (document.fullscreenElement || !e.isTrusted) return;
+    const a = e.target.closest && e.target.closest('a[href*="/watch?v="]');
+    if (!a || a.closest('#movie_player')) return;
+    wantFs = Date.now();
+    setTimeout(tryFs, 150);
+  }, true);
 
   function nudgeLayout() {
     window.dispatchEvent(new Event('resize'));
@@ -387,7 +549,7 @@
     sideTimers.forEach(clearTimeout);
     sideTimers = [0, 800, 2000, 4000, 8000].map(ms => setTimeout(() => {
       if (document.documentElement.classList.contains('ytfs-chat')) return;
-      if (side && side.childElementCount >= 8) return;   // 這部影片的推薦已經抓到了，不用再掃
+      if (side && side.childElementCount >= 8 && !listId()) return;   // 這部影片的推薦已經抓到了，不用再掃
       refreshSide();
     }, ms));
   }
@@ -487,6 +649,7 @@
 
   document.addEventListener('yt-navigate-finish', () => {
     if (side) { side.dataset.key = ''; side.replaceChildren(); }   // 換影片：清掉上一部的推薦，重新抓
+    handlePlaylist();
     if (document.fullscreenElement) setTimeout(enter, 300);   // enter() 會重新排推薦欄要抓的時間
   });
 
@@ -538,6 +701,12 @@
       const left = e.key === 'ArrowLeft'; seekBy(v, left ? -10 : 10);
       hintAt(left ? '−10 秒' : '+10 秒', left ? r.left + r.width / 4 : r.left + r.width * 3 / 4, cy);
       if (document.fullscreenElement) refreshBar();
+    } else if ((e.key === 's' || e.key === 'S') && !e.shiftKey) {
+      // 1.7.0：S 鍵切換 3 倍速 ↔ 原本的速度
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (v.playbackRate !== 3) { localStorage.setItem('ytfs-prev-rate', String(v.playbackRate)); setRate(3); v.playbackRate = 3; }
+      else { const pr = parseFloat(localStorage.getItem('ytfs-prev-rate')) || 1; setRate(SPEEDS.includes(pr) ? pr : 1); v.playbackRate = SPEEDS.includes(pr) ? pr : 1; }
+      hintAt(v.playbackRate + ' 倍速', cx, cy);
     } else if (e.key === '[' || e.key === ']') {
       e.preventDefault(); e.stopImmediatePropagation();
       stepRate(e.key === ']' ? 1 : -1);
@@ -575,4 +744,6 @@
     if (e.clientY < r.top || e.clientY > r.bottom || (third >= 1 / 3 && third <= 2 / 3) || third < 0 || third > 1) return;
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);
+
+  handlePlaylist();   // 直接打開播放清單網址時（不是站內換頁）也要處理隨機
 })();
