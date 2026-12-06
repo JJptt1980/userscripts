@@ -1,7 +1,8 @@
 # userscripts 現況
 
 ## YouTube 全螢幕精簡版（youtube-fullscreen.user.js）
-- 目前 1.7.2（2026-12-07）：首頁右下角「☰ 播放清單」鈕（→ /feed/playlists，只在首頁）；平板頁面被藏起來（關螢幕、切 App、滑掉）就暫停
+- 目前 1.7.3（2026-12-07）：全螢幕暫停時影片中央顯示大暫停符號（⏸ 圓形），播放就消失；平板實機已確認位置在影片正中央
+- 1.7.2（2026-12-07）：首頁右下角「☰ 播放清單」鈕（→ /feed/playlists，只在首頁）；平板頁面被藏起來（關螢幕、切 App、滑掉）就暫停
   - 平板 Firefox 子母畫面已關：`cmd appops set org.mozilla.firefox PICTURE_IN_PICTURE deny`（系統層，不是腳本）
   - 實機（主畫面捷徑＝Firefox 網頁 App）驗過：首頁鈕出現、點了到播放清單頁；從清單點影片自動全螢幕＋🔀；按 Home 後狀態 PAUSED、沒有子母畫面
   - 關螢幕暫停：程式同一套（visibilitychange），實機測到一半平板鎖住（要刷臉／PIN），還沒驗完
