@@ -2,7 +2,7 @@
 // @name         YouTube 全螢幕精簡版
 // @namespace    jjptt.youtube-fullscreen
 // @author       JJptt1980
-// @version      1.7.1
+// @version      1.7.2
 // @description  不用全螢幕也能快轉（影片左右三分之一點兩下 ±10 秒、← → ±10 秒、[ ] 調倍速）；全螢幕時：右邊窄推薦欄、上方常駐控制列（播放/±10秒/上一部/下一部/倍速滑桿/進度條/字幕/隨機），平板點影片直接全螢幕、播放清單右側顯示清單且預設隨機；S 鍵切 3 倍速，藏掉商品與推薦卡；插播廣告自動靜音 16 倍速快轉、能略過就按略過
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
@@ -744,4 +744,33 @@
   }, true);
 
   handlePlaylist();   // 直接打開播放清單網址時（不是站內換頁）也要處理隨機
+
+  // ---- 1.7.2：首頁右下角「播放清單」捷徑（只在首頁出現）----
+  GM_addStyle(`
+    #ytfs-pl-btn {
+      position: fixed; right: 20px; bottom: 20px; z-index: 2147480000;
+      display: none; align-items: center; gap: 6px;
+      height: ${TOUCH ? 52 : 40}px; padding: 0 ${TOUCH ? 20 : 14}px; border-radius: 999px;
+      background: #f2f2f2; color: #0f0f0f; text-decoration: none; border: 0;
+      font: 600 ${TOUCH ? 17 : 14}px/1 "JJ Sans", system-ui, sans-serif;
+      box-shadow: 0 4px 14px rgba(0,0,0,.35); -webkit-tap-highlight-color: transparent;
+    }
+    #ytfs-pl-btn:active { transform: scale(.96); }
+    html[dark] #ytfs-pl-btn { background: #272727; color: #f1f1f1; }
+    html.ytfs-home #ytfs-pl-btn { display: inline-flex; }
+    html.ytfs-on #ytfs-pl-btn { display: none !important; }
+  `);
+  const plBtn = el('a', { id: 'ytfs-pl-btn', href: '/feed/playlists', title: '我的播放清單' }, '☰ 播放清單');
+  document.body.appendChild(plBtn);
+  const markHome = () => document.documentElement.classList.toggle('ytfs-home', location.pathname === '/');
+  markHome();
+  document.addEventListener('yt-navigate-finish', markHome);
+
+  // ---- 1.7.2：平板關螢幕、切到別的 App、把 YouTube 滑掉時，影片自動暫停（不在背景繼續播）----
+  //   電腦不套用（電腦切分頁時通常還想聽）
+  if (TOUCH) document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    const v = video();
+    if (v && !v.paused) v.pause();
+  });
 })();
