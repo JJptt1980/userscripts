@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.38.10
+// @version      1.38.11
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -59,7 +59,7 @@
         if (q.d !== hk) { q.d = hk; q.n = 0; }
         if ((q.n || 0) < 15) {
           q.n = (q.n || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-          fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.10', ev: 'product_no_return', min: Math.round((now - snap.t) / 60000), path: redirectPath, d0: Object.keys(d).filter(k => d[k]).join(',') }) }).catch(() => {});
+          fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.11', ev: 'product_no_return', min: Math.round((now - snap.t) / 60000), path: redirectPath, d0: Object.keys(d).filter(k => d[k]).join(',') }) }).catch(() => {});
         }
       }
     } catch (e) {}
@@ -69,7 +69,7 @@
       if (q.d !== hk) { q.d = hk; q.n = 0; }
       if ((q.n || 0) < 20) {
         q.n = (q.n || 0) + 1; localStorage.setItem('cp30diagP', JSON.stringify(q));
-        const body = JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.10', ev: 'product_page', path: redirectPath, via, running: !!running,
+        const body = JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.11', ev: 'product_page', path: redirectPath, via, running: !!running,
           snapAge: read('cp30snap') ? Math.round((now - read('cp30snap').t) / 1000) : null, aliveAge: alive ? Math.round((now - alive.t) / 1000) : null,
           tabRunning, leaveAge: leave ? Math.round((now - leave.t) / 1000) : null, ref: document.referrer.slice(0, 80) });
         const u = 'https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99';
@@ -111,7 +111,7 @@
           q.n = q.n || 0;
           if ((q.productReturn || 0) < 3 && q.n < 15) {
             q.n++; q.productReturn = (q.productReturn || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.10', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
+            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.11', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
           }
           localStorage.removeItem('cp30leaveProduct');
           if (repeatRedirect && searched) {
@@ -130,7 +130,7 @@
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   // 1.37.9：回報上限從一天 15 次改成每小時 15 次（一天 15 次到半夜就用完，Mac 看不到手機後來怎樣）
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv') + ' ' + new Date().getHours(), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.38.10', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.38.11', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -211,7 +211,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.38.10';
+  const VER = '1.38.11';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -870,13 +870,21 @@
       const fin = ok => {
         if (done) return; done = true;
         if (ok) { goKeyword.netTry = 0; goingKw = ''; const k = new String(kw); k.__ok = 1; goKeyword(k); return; }
-        if (tries === 1) log('連不到酷澎，等網路回來再搜「' + kw + '」');
-        if (tries === 3) try { diag('net_wait'); } catch (e) {}
-        toast('連不到酷澎，等網路回來再搜「' + kw + '」');
-        goingKw = ''; setTimeout(() => goKeyword(kw), 30000);
+        if (tries === 1) log('酷澎搜尋頁沒正常回應（' + why + '），先留在這頁，每分鐘再試「' + kw + '」');
+        if (tries === 1 || tries % 10 === 0) try { diagX('pre_fail', { why, tries }); } catch (e) {}
+        toast('酷澎搜尋頁沒回應（' + why + '），留在這頁每分鐘再試');
+        goingKw = ''; setTimeout(() => goKeyword(kw), 60000);
       };
-      setTimeout(() => { try { ac && ac.abort(); } catch (e) {} fin(false); }, 8000);
-      fetch('/favicon.ico?_=' + Date.now(), { cache: 'no-store', signal: ac ? ac.signal : undefined }).then(r => fin(r.status > 0), () => fin(false));
+      // 1.38.11：12-06 兩台換字時跳過去的搜尋頁卡了 2.5～3.5 小時（舊頁一關腳本就死了，18:30 兩台同一秒才開起來）。
+      //          改成先在背景抓一次真正要去的搜尋頁（20 秒），回 200 而且有商品清單才跳；不然留在原頁每分鐘再試，並回報酷澎回了什麼
+      let why = '20 秒沒回應';
+      setTimeout(() => { try { ac && ac.abort(); } catch (e) {} fin(false); }, 20000);
+      fetch(searchUrl(String(kw)).split('#')[0], { cache: 'no-store', credentials: 'include', signal: ac ? ac.signal : undefined })
+        .then(r => r.text().then(t => {
+          const ok = r.status === 200 && (/\/vp\/products\/|productList|search-product|ProductUnit/.test(t) || t.length > 100000);   // Mac 實測：正常搜尋頁 75 萬字、有 productList／ProductUnit
+          if (!ok) why = '狀態 ' + r.status + '、' + t.length + ' 字、標題「' + ((t.match(/<title[^>]*>([^<]{0,40})/i) || [])[1] || '').trim() + '」';
+          fin(ok);
+        }), e => { why = '連線失敗 ' + String(e && e.name || e).slice(0, 30); fin(false); });
       return;
     }
     kw = String(kw); goingKw = kw;
@@ -1599,6 +1607,7 @@
   }
   // 1.34.3 診斷：每分鐘回報一次這台的狀態到診斷頻道（不含搜尋字、清單、同步頻道），讓 Mac 不用看手機畫面就知道哪裡停了
   const DIAG = 'cp30diag-20eab1aa4e0b6f99';
+  const diagX = (ev, extra) => { diag.extra = extra; try { diag(ev); } finally { diag.extra = null; } };
   const diag = ev => {
     if (!diagQuota()) return;
     try {
@@ -1608,6 +1617,7 @@
         page: +(ss.get('cp30count') || 0), stop: st ? [Math.round((Date.now() - st.t) / 60000), String(st.m).replace(/「[^」]*」/g, '「…」')] : null,
         log: ls.get('cp30log', []).slice(-6).map(([t, m]) => [Math.round((Date.now() - t) / 1000), String(m).replace(/「[^」]*」/g, '「…」').slice(0, 60)]),
         ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30) };
+      if (diag.extra) Object.assign(body, diag.extra);
       net({ method: 'POST', url: 'https://ntfy.envs.net/' + DIAG, data: JSON.stringify(body) });
     } catch (e) {}
   };
