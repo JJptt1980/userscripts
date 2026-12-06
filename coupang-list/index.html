@@ -32,12 +32,15 @@ button.x{flex:none;min-width:56px;min-height:44px;border:0;border-radius:10px;ba
 #clr{margin-top:8px;width:100%;min-height:44px;border:0;border-radius:12px;background:var(--card);color:var(--red);font:inherit;font-size:16px;font-weight:600}
 #clr.arm{background:var(--red);color:#fff}
 #dev{margin-top:10px;display:grid;gap:6px}
+#line{margin-top:10px;background:var(--card);border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.6}
+#line b{font-size:15px}#line .r{color:var(--red)}
 .d{background:var(--card);border-radius:12px;padding:8px 12px;font-size:14px}
 .d b{font-weight:600}.d .s{color:var(--sub);font-size:12px}.d.bad{color:var(--red)}
 </style></head><body>
 <header><h1>酷澎清單</h1><span id="sum"></span></header>
 <button id="clr">全部清掉</button>
 <div id="info"></div>
+<div id="line"></div>
 <div id="dev"></div>
 <main id="list"></main>
 <div id="toast"><span id="tmsg"></span><button id="undo">復原</button></div>
@@ -50,7 +53,7 @@ const ST = { get(k, d) { try { const v = localStorage.getItem(k); return v == nu
 let T = (location.hash.match(/t=([A-Za-z0-9_-]{8,64})/) || [])[1] || ST.get('cpl_t', '');
 if (T) ST.set('cpl_t', T);
 const DEV = ST.get('cpl_dev', '') || (() => { const d = 'app-' + Math.random().toString(36).slice(2, 8); ST.set('cpl_dev', d); return d; })();
-let snap = ST.get('cpl_snap', null), removed = ST.get('cpl_removed', {}), pending = null, failed = false;
+let health = null, snap = ST.get('cpl_snap', null), removed = ST.get('cpl_removed', {}), pending = null, failed = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hm = t => new Date(t).toTimeString().slice(0, 5);
@@ -82,7 +85,7 @@ async function fetchHost(h) {
   if (!r.ok) throw new Error(r.status);
   const by = {};
   (await r.text()).split('\n').filter(Boolean).forEach(line => {
-    try { const m = JSON.parse(line); if (m.event !== 'message') return; const e = JSON.parse(m.message); if (e.t !== 'snap') return;
+    try { const m = JSON.parse(line); if (m.event !== 'message') return; const e = JSON.parse(m.message); if (e.t === 'health') { if (!health || e.ts > health.ts) health = e; return; } if (e.t !== 'snap') return;
       (by[e.ts] = by[e.ts] || { c: e.c, parts: {} }).parts[e.i] = e.x; } catch (e) {}
   });
   const ts = Object.keys(by).map(Number).sort((a, b) => b - a).find(t => Object.keys(by[t].parts).length === by[t].c);
@@ -116,6 +119,23 @@ async function loadDev() {
     return '<div class="d' + (stale ? ' bad' : '') + '"><b>' + esc(name) + '</b>　' + what + '<div class="s">' + esc(ver + lvTxt) + '</div></div>';
   }).join('');
 }
+// 12-06 使用者：要隨時確認「手機 → Mac → Telegram → LINE」這條線通不通。Mac 發送者每 5 分鐘貼一次各段最後成功的時間
+function renderLine() {
+  if (!T) return;
+  const h = health, now = Date.now() / 1000, ago = t => !t ? '還沒有紀錄' : hm(t * 1000) + (now - t > 3600 ? '（' + Math.round((now - t) / 3600) + ' 小時前）' : now - t > 90 ? '（' + Math.round((now - t) / 60) + ' 分鐘前）' : '（剛剛）');
+  if (!h) { $('line').innerHTML = '<b>通知線路</b>　讀取中…（Mac 每 5 分鐘回報一次）'; return; }
+  const bad = [], row = (ok, txt) => { if (!ok) bad.push(1); return '<div' + (ok ? '' : ' class="r"') + '>' + (ok ? '' : '⚠️ ') + txt + '</div>'; };
+  let html = '';
+  html += row(now - h.ts < 900, 'Mac 發送者：' + (now - h.ts < 900 ? '在跑，' + ago(h.ts) + '回報' : '超過 15 分鐘沒回報，可能停了（最後 ' + ago(h.ts) + '）'));
+  html += row(h.active !== false, h.active === false ? 'Mac 不是主發送者，LINE 不會送' : '手機 → Mac：最後收到 ' + ago(h.add_t) + (h.add_name ? '・' + esc(h.add_name) + (h.add_who ? '（' + esc(h.add_who) + '）' : '') : ''));
+  const tgBad = h.tg_fail > 0 && (h.tg_fail_t || 0) > (h.tg_t || 0);
+  html += row(!tgBad, 'Mac → Telegram：' + (tgBad ? '最近發送失敗 ' + h.tg_fail + ' 次' : '最後發出 ' + ago(h.tg_t)));
+  const lineBad = h.line_code === 5 || h.line_failures >= 3;
+  html += row(!lineBad, 'Mac → LINE：' + (h.line_code === 5 ? '上一則可能沒送出（聊天沒多一則）' : h.line_failures >= 3 ? '連續送出失敗 ' + h.line_failures + ' 次' : '最後送達 ' + ago(h.line_t) + (h.line_name ? '・' + esc(h.line_name) : '')) + '・等著送 ' + (h.line_pending || 0) + ' 則（只送轉賣 4 分以上，晚上 11 點～早上 8 點留到早上）');
+  const ck = h.line_check;
+  html += row(ck === 0 || ck === 3 || ck == null, 'LINE 視窗：' + (ck === 0 ? '找得到聊天室和輸入框 ✓' : ck === 3 ? '輸入框有人在打字（不影響）' : ck == null ? '還沒檢查' : '找不到聊天室或輸入框') + (h.line_check_t ? '（' + hm(h.line_check_t * 1000) + ' 檢查，不會發訊息）' : ''));
+  $('line').innerHTML = '<b>通知線路　' + (bad.length ? '⚠️ 有問題' : '✅ 全部正常') + '</b>' + html;
+}
 async function load() {
   loadDev();
   if (!T) { render(); return; }
@@ -129,7 +149,7 @@ async function load() {
     Object.keys(removed).forEach(k => { if (!keys.has(k) || now - removed[k] > 864e5) delete removed[k]; });
     ST.set('cpl_removed', removed);
   }
-  render();
+  render(); renderLine();
 }
 async function sendGone(x) {
   removed[x.k] = Date.now(); ST.set('cpl_removed', removed);
