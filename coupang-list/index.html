@@ -111,10 +111,10 @@ async function loadDev() {
   $('dev').innerHTML = rows.map(({ time, e }) => {
     const min = Math.round((Date.now() / 1000 - time) / 60), stale = min > 15;
     const name = String(e.m || e.d).replace(/（.*）/, '');
-    const ver = e.v ? '腳本 ' + e.v + (latest ? (e.v === latest ? '（最新）' : '（最新是 ' + latest + '，一小時內會自己換）') : '') : '';
+    const ver = e.v ? 'v' + e.v + (latest ? (e.v === latest ? ' ✓' : '（待更新）') : '') : '';
     // 載入器：1.38.5 起心跳的 lv 是這頁所有載入器版本（例如 1.3.1,1.0.0）；有 1.3 以上就算換好了
     const lvs = String(e.lv || '').split(',').filter(Boolean), newLv = lvs.some(v => +v.split('.')[0] > 1 || (+v.split('.')[0] === 1 && +v.split('.')[1] >= 3));
-    const lvTxt = lvs.length ? (newLv ? '・載入器已換新 ✓' : '・載入器還是舊的（' + lvs.join('、') + '）') : '';
+    const lvTxt = lvs.length && !newLv ? '・載入器舊' : '';
     const what = stale ? '⚠️ ' + min + ' 分鐘沒消息，可能停了' : (e.state || '') + (e.kw ? '「' + esc(e.kw) + '」' : '') + '・' + (min < 1 ? '剛剛' : min + ' 分鐘前');
     return '<div class="d' + (stale ? ' bad' : '') + '"><b>' + esc(name) + '</b>　' + what + '<div class="s">' + esc(ver + lvTxt) + '</div></div>';
   }).join('');
@@ -122,19 +122,19 @@ async function loadDev() {
 // 12-06 使用者：要隨時確認「手機 → Mac → Telegram → LINE」這條線通不通。Mac 發送者每 5 分鐘貼一次各段最後成功的時間
 function renderLine() {
   if (!T) return;
-  const h = health, now = Date.now() / 1000, ago = t => !t ? '還沒有紀錄' : hm(t * 1000) + (now - t > 3600 ? '（' + Math.round((now - t) / 3600) + ' 小時前）' : now - t > 90 ? '（' + Math.round((now - t) / 60) + ' 分鐘前）' : '（剛剛）');
-  if (!h) { $('line').innerHTML = '<b>通知線路</b>　讀取中…（Mac 每 5 分鐘回報一次）'; return; }
+  const h = health, now = Date.now() / 1000, at = t => t ? hm(t * 1000) : '—';
+  if (!h) { $('line').innerHTML = '<b>通知線路</b>　讀取中…'; return; }
   const bad = [], row = (ok, txt) => { if (!ok) bad.push(1); return '<div' + (ok ? '' : ' class="r"') + '>' + (ok ? '' : '⚠️ ') + txt + '</div>'; };
   let html = '';
-  html += row(now - h.ts < 900, 'Mac 發送者：' + (now - h.ts < 900 ? '在跑，' + ago(h.ts) + '回報' : '超過 15 分鐘沒回報，可能停了（最後 ' + ago(h.ts) + '）'));
-  html += row(h.active !== false, h.active === false ? 'Mac 不是主發送者，LINE 不會送' : '手機 → Mac：最後收到 ' + ago(h.add_t) + (h.add_name ? '・' + esc(h.add_name) + (h.add_who ? '（' + esc(h.add_who) + '）' : '') : ''));
+  html += row(now - h.ts < 900, now - h.ts < 900 ? 'Mac：在跑 ' + at(h.ts) : 'Mac：停了（' + at(h.ts) + '）');
+  html += row(h.active !== false, h.active === false ? 'Mac 不是主發送者' : '手機→Mac：' + at(h.add_t));
   const tgBad = h.tg_fail > 0 && (h.tg_fail_t || 0) > (h.tg_t || 0);
-  html += row(!tgBad, 'Mac → Telegram：' + (tgBad ? '最近發送失敗 ' + h.tg_fail + ' 次' : '最後發出 ' + ago(h.tg_t)));
+  html += row(!tgBad, tgBad ? 'Telegram：失敗 ' + h.tg_fail + ' 次' : 'Telegram：' + at(h.tg_t));
   const lineBad = h.line_code === 5 || h.line_failures >= 3;
-  html += row(!lineBad, 'Mac → LINE：' + (h.line_code === 5 ? '上一則可能沒送出（聊天沒多一則）' : h.line_failures >= 3 ? '連續送出失敗 ' + h.line_failures + ' 次' : '最後送達 ' + ago(h.line_t) + (h.line_name ? '・' + esc(h.line_name) : '')) + '・等著送 ' + (h.line_pending || 0) + ' 則（只送轉賣 4 分以上，晚上 11 點～早上 8 點留到早上）');
+  html += row(!lineBad, h.line_code === 5 ? 'LINE：上一則可能沒送到' : h.line_failures >= 3 ? 'LINE：失敗 ' + h.line_failures + ' 次' : 'LINE：' + at(h.line_t) + (h.line_pending ? '・待送 ' + h.line_pending : ''));
   const ck = h.line_check;
-  html += row(ck === 0 || ck === 3 || ck == null, 'LINE 視窗：' + (ck === 0 ? '找得到聊天室和輸入框 ✓' : ck === 3 ? '輸入框有人在打字（不影響）' : ck == null ? '還沒檢查' : '找不到聊天室或輸入框') + (h.line_check_t ? '（' + hm(h.line_check_t * 1000) + ' 檢查，不會發訊息）' : ''));
-  $('line').innerHTML = '<b>通知線路　' + (bad.length ? '⚠️ 有問題' : '✅ 全部正常') + '</b>' + html;
+  html += row(ck === 0 || ck === 3 || ck == null, 'LINE 視窗：' + (ck === 0 || ck === 3 ? '正常' : ck == null ? '還沒檢查' : '找不到聊天室'));
+  $('line').innerHTML = '<b>通知線路　' + (bad.length ? '⚠️' : '✅') + '</b>' + html;
 }
 async function load() {
   loadDev();
