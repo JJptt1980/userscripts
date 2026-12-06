@@ -12,11 +12,11 @@ html{background:var(--bg)}
 body{margin:0 auto;max-width:600px;padding:calc(8px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);font:16px/1.4 JJ,-apple-system,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
 header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 h1{font-size:28px;margin:8px 0 0;font-weight:700}
-.hr{display:flex;align-items:center;gap:8px}
+.hr{display:flex;align-items:center;gap:16px}
 #sum{color:var(--sub);font-size:15px}
 #clr{min-height:44px;padding:0 8px;border:0;background:none;color:var(--red);font:inherit;font-size:15px}
 #info{color:var(--sub);font-size:13px;margin:0 0 16px;min-height:44px;display:flex;align-items:center;gap:8px}
-#info.old{color:var(--org)} #info.bad{color:var(--red)}
+#info.bad{color:var(--red)}
 #info button,.btn{min-height:44px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:15px;padding:0 16px}
 h2{font-size:15px;color:var(--sub);margin:24px 0 8px;font-weight:600}
 details#line{background:var(--card);border-radius:12px;padding:0 16px;font-size:15px;margin-bottom:8px}
@@ -25,7 +25,7 @@ details#line summary::-webkit-details-marker{display:none}
 details#line summary::after{content:"›";margin-left:auto;color:var(--sub);transition:transform .25s}
 details#line[open] summary::after{transform:rotate(90deg)}
 #line .rows{padding:0 0 16px;display:grid;gap:4px;color:var(--sub);font-size:14px}
-#line .r{color:var(--red)} #line .fix{color:var(--fg);font-size:13px;margin-left:24px}
+#line .r{color:var(--red)} .dot{width:10px;height:10px;border-radius:50%;background:var(--grn);flex:none} .dot.bad{background:var(--red)} #line .fix{color:var(--fg);font-size:13px;margin-left:24px}
 #dev{display:grid;gap:8px;margin-bottom:8px}
 .d{background:var(--card);border-radius:12px;padding:0 16px;min-height:48px;display:flex;align-items:center;gap:8px;font-size:15px}
 .d b{font-weight:600}.d .w{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d .s{color:var(--sub);font-size:13px;white-space:nowrap}
@@ -156,7 +156,7 @@ function renderLine() {
   html += row(!lineBad, h.line_code === 5 ? 'LINE：上一則可能沒送到' : h.line_failures >= 3 ? 'LINE：送出失敗 ' + h.line_failures + ' 次' : 'LINE：' + ago(h.line_t) + '送出' + (h.line_pending ? '，待送 ' + h.line_pending + ' 則' : ''), '看一下 Mac 的 LINE 有沒有登入');
   const ck = h.line_check;
   html += row(ck === 0 || ck === 3 || ck == null, 'LINE 聊天視窗：' + (ck === 0 || ck === 3 ? '正常' : ck == null ? '還沒檢查' : '找不到'), '在 Mac 的 LINE 打開「當當比較懶」聊天視窗');
-  $('lsum').textContent = bad.length ? '⚠️ 通知線路：' + bad[0] : '✅ 通知線路正常';
+  $('lsum').innerHTML = '<span class="dot' + (bad.length ? ' bad' : '') + '"></span>' + (bad.length ? '通知線路：' + esc(bad[0]) : '通知線路正常');
   $('lrows').innerHTML = html + '<button class="btn" onclick="load(true)">重新檢查</button>';
   if (bad.length) $('line').open = true;
 }
