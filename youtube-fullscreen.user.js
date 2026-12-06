@@ -2,7 +2,7 @@
 // @name         YouTube 全螢幕精簡版
 // @namespace    jjptt.youtube-fullscreen
 // @author       JJptt1980
-// @version      1.7.2
+// @version      1.7.3
 // @description  不用全螢幕也能快轉（影片左右三分之一點兩下 ±10 秒、← → ±10 秒、[ ] 調倍速）；全螢幕時：右邊窄推薦欄、上方常駐控制列（播放/±10秒/上一部/下一部/倍速滑桿/進度條/字幕/隨機），平板點影片直接全螢幕、播放清單右側顯示清單且預設隨機；S 鍵切 3 倍速，藏掉商品與推薦卡；插播廣告自動靜音 16 倍速快轉、能略過就按略過
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
@@ -122,6 +122,15 @@
     }
     #ytfs-side img:hover { outline: 2px solid #f00; }
     #ytfs-side img.cur { outline: 3px solid #f00; }
+    /* 1.7.3：暫停時影片中間顯示大大的暫停符號 */
+    #ytfs-paused {
+      position: fixed; z-index: 2147482998; pointer-events: none;
+      left: calc((100vw - var(--ytfs-side, ${SIDE_W}px)) / 2); top: calc(${BAR_H}px + (100vh - ${BAR_H}px) / 2);
+      transform: translate(-50%, -50%); width: 120px; height: 120px; border-radius: 50%;
+      background: rgba(0,0,0,.55); color: #fff; display: none; align-items: center; justify-content: center;
+      font: 56px/1 system-ui, sans-serif;
+    }
+    html.ytfs-on #ytfs-paused.show { display: flex; }
   `);
 
   if (TOUCH) GM_addStyle(`
@@ -193,7 +202,7 @@
     }
   `);
 
-  let bar = null, side = null, ui = {}, timer = null, dragging = false;
+  let bar = null, side = null, ui = {}, timer = null, dragging = false, pausedMark = null;
 
   const video = () => document.querySelector('#movie_player video.html5-main-video');
   const player = () => document.querySelector('#movie_player');
@@ -348,6 +357,10 @@
     const sh = shufflePref();
     if (ui.shuf.classList.contains('on') !== sh) ui.shuf.classList.toggle('on', sh);
     if (!inAd() && v.playbackRate !== savedRate()) applyRate();
+    if (pausedMark) {
+      const showP = v.paused && !inAd();
+      if (pausedMark.classList.contains('show') !== showP) pausedMark.classList.toggle('show', showP);
+    }
     if (tapLayer) {
       const pe = inAd() ? 'none' : 'auto';
       if (tapLayer.style.pointerEvents !== pe) tapLayer.style.pointerEvents = pe;
@@ -569,6 +582,8 @@
     host.appendChild(bar);
     host.appendChild(side);
     if (TOUCH) { if (!tapLayer) buildTapLayer(); host.appendChild(tapLayer); }
+    if (!pausedMark) pausedMark = el('div', { id: 'ytfs-paused' }, '⏸');
+    host.appendChild(pausedMark);
     document.documentElement.classList.add('ytfs-on');
     applyRate();
     place();
@@ -604,6 +619,7 @@
     if (bar) bar.remove();
     if (side) side.remove();
     if (tapLayer) tapLayer.remove();
+    if (pausedMark) pausedMark.remove();
     setTimeout(nudgeLayout, 50);
   }
 
