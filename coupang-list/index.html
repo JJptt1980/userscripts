@@ -29,11 +29,14 @@ button.x{flex:none;min-width:56px;min-height:44px;border:0;border-radius:10px;ba
 #toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:#1d1d1f;color:#fff;border-radius:12px;padding:12px 14px;display:none;align-items:center;justify-content:space-between;gap:10px;font-size:15px}
 #toast button{border:0;background:none;color:#0a84ff;font:inherit;font-weight:600;min-height:44px;padding:0 6px}
 .empty{color:var(--sub);margin-top:24px}
+#clr{margin-top:8px;width:100%;min-height:44px;border:0;border-radius:12px;background:var(--card);color:var(--red);font:inherit;font-size:16px;font-weight:600}
+#clr.arm{background:var(--red);color:#fff}
 #dev{margin-top:10px;display:grid;gap:6px}
 .d{background:var(--card);border-radius:12px;padding:8px 12px;font-size:14px}
 .d b{font-weight:600}.d .s{color:var(--sub);font-size:12px}.d.bad{color:var(--red)}
 </style></head><body>
 <header><h1>酷澎清單</h1><span id="sum"></span></header>
+<button id="clr">全部清掉</button>
 <div id="info"></div>
 <div id="dev"></div>
 <main id="list"></main>
@@ -150,6 +153,31 @@ $('list').addEventListener('click', e => {
   setTimeout(render, 250);
   toast('已拿掉：' + x.name.slice(0, 14), true);
 });
+// 12-06 使用者：要一鍵清除。按一次變紅「再按一次清掉 N 樣」，3 秒內再按才清；送 {t:clear} 到同步頻道（跟手機腳本的「清空」一樣，分段送），手機和 Mac 一起清
+let clrArm = 0;
+$('clr').onclick = async () => {
+  const items = (snap ? snap.items : []).filter(x => !removed[x.k]);
+  if (!items.length) { toast('清單已經是空的', false); return; }
+  if (Date.now() - clrArm > 3000) {
+    clrArm = Date.now(); $('clr').classList.add('arm'); $('clr').textContent = '再按一次：清掉 ' + items.length + ' 樣';
+    setTimeout(() => { if (Date.now() - clrArm >= 3000) { $('clr').classList.remove('arm'); $('clr').textContent = '全部清掉'; } }, 3100);
+    return;
+  }
+  clrArm = 0; $('clr').classList.remove('arm'); $('clr').textContent = '全部清掉';
+  flush();
+  const all = items.map(x => [x.k, x.p]), parts = [];
+  for (let i = 0; i < all.length; i += 80) parts.push(all.slice(i, i + 80));
+  const now = Date.now();
+  items.forEach(x => { removed[x.k] = now; }); ST.set('cpl_removed', removed); render();
+  let ok = true;
+  for (const part of parts) {
+    const body = JSON.stringify({ t: 'clear', x: part, d: DEV, id: DEV + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
+    const res = await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).then(r => r.ok).catch(() => false)));
+    if (!res.some(Boolean)) ok = false;
+  }
+  if (!ok) { items.forEach(x => { delete removed[x.k]; }); ST.set('cpl_removed', removed); render(); toast('沒清成功，網路不通，等一下再試', false); }
+  else toast('已全部清掉（' + items.length + ' 樣），手機和 Mac 也會一起清', false);
+};
 $('undo').onclick = () => { if (pending) { clearTimeout(pending.timer); pending = null; render(); } $('toast').style.display = 'none'; };
 addEventListener('pagehide', flush);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else load(); });
