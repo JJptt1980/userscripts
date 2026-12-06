@@ -2,7 +2,7 @@
 // @name         YouTube 全螢幕精簡版
 // @namespace    jjptt.youtube-fullscreen
 // @author       JJptt1980
-// @version      1.7.0
+// @version      1.7.1
 // @description  不用全螢幕也能快轉（影片左右三分之一點兩下 ±10 秒、← → ±10 秒、[ ] 調倍速）；全螢幕時：右邊窄推薦欄、上方常駐控制列（播放/±10秒/上一部/下一部/倍速滑桿/進度條/字幕/隨機），平板點影片直接全螢幕、播放清單右側顯示清單且預設隨機；S 鍵切 3 倍速，藏掉商品與推薦卡；插播廣告自動靜音 16 倍速快轉、能略過就按略過
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
@@ -128,9 +128,9 @@
     /* 點兩下時不要跳出 Android 的「複製／搜尋」選取文字選單 */
     #ytfs-bar, #ytfs-side, #ytfs-tap, #ytfs-toast { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     /* 5. 控制列加高、內容靠下，避開 Android 全螢幕時正上方的「•••」把手 */
-    #ytfs-bar { align-items: flex-end; padding: 0 12px 6px; gap: 8px; }
+    #ytfs-bar { align-items: flex-end; padding: 0 10px 6px; gap: 6px; }
     /* 1. 按鈕至少 44px 高、48px 寬 */
-    #ytfs-bar button { height: 44px; min-width: 48px; padding: 0 10px; font-size: 16px; border-radius: 10px; white-space: nowrap; }
+    #ytfs-bar button { height: 44px; min-width: 46px; padding: 0 8px; font-size: 16px; border-radius: 10px; white-space: nowrap; }
     #ytfs-bar > * { flex-shrink: 0; }
     #ytfs-bar input[type=range] { flex: 1 1 auto; flex-shrink: 1; min-width: 160px; }
     /* 6. 按下有回饋：變亮、微縮 */
@@ -140,7 +140,7 @@
     /* 11. 字幕開啟改白底黑字，不跟進度條的紅色撞色 */
     #ytfs-bar button.on { background: #f2f2f2; border-color: #f2f2f2; color: #111; }
     /* 8. 離開鍵跟縮圖欄拉開距離 */
-    #ytfs-exit { margin-left: 16px; }
+    #ytfs-exit { margin-left: 10px; }
     /* 2. 進度條：整條 44px 高都能按，圓點 28px */
     #ytfs-bar input[type=range] {
       height: 44px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none;
@@ -155,7 +155,8 @@
     /* 10. 倍速 −／＋ */
     #ytfs-rate { min-width: 52px; text-align: center; font-size: 16px; color: #fff; align-self: center; font-variant-numeric: tabular-nums; }
     /* 1.7.0：點中間倍速數字跳出滑桿 */
-    #ytfs-rate { height: 44px; line-height: 44px; border-radius: 10px; background: #2a2a2a; border: 1px solid #444; padding: 0 6px; cursor: pointer; }
+    #ytfs-rate { height: 44px; line-height: 44px; border-radius: 10px; background: #2a2a2a; border: 1px solid #444; padding: 0 10px; cursor: pointer; box-sizing: border-box; }
+    #ytfs-rate:active { background: #555; }
     #ytfs-ratepop {
       position: fixed; z-index: 2147483002; top: ${BAR_H + 8}px; width: 420px; box-sizing: border-box;
       padding: 14px 18px 10px; border-radius: 14px; background: rgba(20,20,20,.95); color: #fff;
@@ -307,13 +308,10 @@
 
     let speedParts;
     if (TOUCH) {
-      const minus = el('button', { title: '慢一點' }, '−');
-      minus.onclick = () => stepRate(-1);
+      // 1.7.1：平板控制列太擠（進度條只剩一小段、離開鈕被推薦欄蓋住），拿掉 −／＋，改點倍速數字用滑桿
       ui.rate = el('span', { id: 'ytfs-rate', title: '點一下用滑桿選倍速' }, '1x');
       ui.rate.onclick = e => { e.stopPropagation(); toggleRatePop(); };
-      const plus = el('button', { title: '快一點' }, '＋');
-      plus.onclick = () => stepRate(1);
-      speedParts = [minus, ui.rate, plus];
+      speedParts = [ui.rate];
     } else {
       ui.speed = el('select', { title: '播放倍數' });
       SPEEDS.forEach(s => ui.speed.appendChild(el('option', { value: String(s) }, s + 'x')));
@@ -327,7 +325,7 @@
     ui.shuf = el('button', { title: '播放清單隨機播放 開／關' }, '🔀');
     ui.shuf.onclick = () => { setShufflePref(!shufflePref()); syncShuffle(); refreshBar(); };
 
-    const exit = el('button', { id: 'ytfs-exit', title: '離開全螢幕（也可以按 Esc）' }, '✕ 離開');
+    const exit = el('button', { id: 'ytfs-exit', title: '離開全螢幕（也可以按 Esc）' }, TOUCH ? '✕' : '✕ 離開');
     exit.onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); };
 
     bar.append(ui.play, back, fwd, prev, next, ui.seek, ui.time, ...speedParts, ui.shuf, ui.cc, exit);
