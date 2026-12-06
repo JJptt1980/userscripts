@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         酷澎三折（自動更新版）
+// @name         酷澎三折 自動更新 v1.3.1
 // @namespace    https://github.com/JJptt1980/coupang-30pct
-// @version      1.3.0
+// @version      1.3.1
 // @description  每次打開酷澎都從 GitHub 抓最新版的「酷澎只留三折以下」來跑，不用再手動換檔（iPhone Safari 的 Userscripts App 不會自動更新腳本）
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -24,6 +24,7 @@
 (() => {
   // 載入器本身不送也不收同步（不碰 ntfy），同步全在主程式（1.37.0 起：待送清單＋主備兩台轉信站）。
   // 1.1.1 只是把主程式會連的兩台轉信站加進 @connect，讓篡改猴不用另外問權限
+  // 1.3.1（12-06）：名字加版本號（Userscripts 裡新舊同名分不出來，舊的 1.0.0 會蓋過新的）。
   // 1.3.0（12-06）：先跑上次存好的版本、不等網路（以前每頁都先等 GitHub 回應才跑，網路卡住時商品頁的「拉回」也不會跑）；
   //   背景抓新版存起來，主程式自己會發現有新版再重新整理換上。只在最外層跑（嵌在網頁裡的小框框不跑）。
   if (window.top !== window.self) return;
