@@ -2,7 +2,7 @@
 // @name         YouTube 全螢幕精簡版
 // @namespace    jjptt.youtube-fullscreen
 // @author       JJptt1980
-// @version      1.6.2
+// @version      1.6.3
 // @description  不用全螢幕也能快轉（影片左右三分之一點兩下 ±10 秒、← → ±10 秒、[ ] 調倍速）；全螢幕時：右邊窄推薦欄、上方常駐控制列（播放/±10秒/下一部/倍速到3倍/進度條/字幕），藏掉商品與推薦卡；插播廣告自動靜音 16 倍速快轉、能略過就按略過
 // @match        https://www.youtube.com/*
 // @grant        GM_addStyle
@@ -378,6 +378,29 @@
     if (node.textContent !== text) node.textContent = text;
   }
 
+  // 1.6.3：全螢幕播放時不再每 0.5 秒量播放器位置（會逼整個 YouTube 頁面重新排版，平板上就是一直頓）。
+  //   位置只在進全螢幕、轉向／視窗大小改變、聊天室開關時重算；
+  //   控制列每 1 秒更新一次，只改有變的字；推薦欄每部影片只抓幾次，抓到就停。
+  let sideTimers = [], chatObs = null, onResize = null, onVid = null, vidNode = null;
+
+  function scheduleSide() {
+    sideTimers.forEach(clearTimeout);
+    sideTimers = [0, 800, 2000, 4000, 8000].map(ms => setTimeout(() => {
+      if (document.documentElement.classList.contains('ytfs-chat')) return;
+      if (side && side.childElementCount >= 8) return;   // 這部影片的推薦已經抓到了，不用再掃
+      refreshSide();
+    }, ms));
+  }
+
+  function watchVideo() {
+    const v = video();
+    if (v === vidNode) return;
+    if (vidNode && onVid) ['play', 'pause', 'ratechange', 'durationchange', 'seeked'].forEach(t => vidNode.removeEventListener(t, onVid));
+    vidNode = v;
+    onVid = () => refreshBar();
+    if (v) ['play', 'pause', 'ratechange', 'durationchange', 'seeked'].forEach(t => v.addEventListener(t, onVid));
+  }
+
   function enter() {
     const host = document.fullscreenElement;
     if (!host || location.pathname !== '/watch') return;
@@ -390,14 +413,20 @@
     applyRate();
     place();
     refreshBar();
-    refreshSide();
+    scheduleSide();
+    watchVideo();
     clearInterval(timer);
-    // 1.6.2：推薦欄要掃整頁的連結，很花時間，改成每 2 秒掃一次（換影片時會馬上重掃）
-    let tick = 0;
-    timer = setInterval(() => {
-      place(); refreshBar();
-      if (++tick % 4 === 0) refreshSide();
-    }, 500);
+    timer = setInterval(() => { watchVideo(); refreshBar(); }, 1000);
+    if (!onResize) { onResize = () => place(); window.addEventListener('resize', onResize); }
+    // 聊天室開關：盯 YouTube 自己的屬性變化，有變才重算，不用一直問
+    if (chatObs) chatObs.disconnect();
+    const flexy = document.querySelector('ytd-watch-flexy');
+    if (flexy) {
+      chatObs = new MutationObserver(() => place());
+      chatObs.observe(flexy, { attributes: true, attributeFilter: ['live-chat-present-and-expanded', 'fullscreen'] });
+      const chatFrame = flexy.querySelector('ytd-live-chat-frame');
+      if (chatFrame) chatObs.observe(chatFrame, { attributes: true, attributeFilter: ['collapsed', 'hidden'] });
+    }
     setTimeout(() => { nudgeLayout(); place(); }, 50);
     setTimeout(() => { nudgeLayout(); place(); }, 400);
   }
@@ -409,6 +438,9 @@
     if (p) { p.style.removeProperty('--ytfs-top'); p.style.removeProperty('--ytfs-left'); }
     clearInterval(timer);
     timer = null;
+    sideTimers.forEach(clearTimeout); sideTimers = [];
+    if (chatObs) { chatObs.disconnect(); chatObs = null; }
+    if (onResize) { window.removeEventListener('resize', onResize); onResize = null; }
     if (bar) bar.remove();
     if (side) side.remove();
     if (tapLayer) tapLayer.remove();
@@ -454,8 +486,8 @@
   });
 
   document.addEventListener('yt-navigate-finish', () => {
-    if (side) side.dataset.key = '';
-    if (document.fullscreenElement) setTimeout(enter, 300);
+    if (side) { side.dataset.key = ''; side.replaceChildren(); }   // 換影片：清掉上一部的推薦，重新抓
+    if (document.fullscreenElement) setTimeout(enter, 300);   // enter() 會重新排推薦欄要抓的時間
   });
 
   // 廣告快轉（全螢幕與一般畫面都會跑）：插播廣告時靜音、16 倍速快轉，出現「略過」就直接按；
