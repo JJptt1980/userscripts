@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.38.11
+// @version      1.39.0
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -26,7 +26,73 @@
   // 1.38.3：酷澎頁裡嵌的小框框（廣告、追蹤）也會跑一份腳本，「我來搜」一次送 2～3 則、各自挑字：只在最外層跑。
   //         所有字今天都搜過後，兩台算出同一個「最久沒搜」的字：改成從最久沒搜的前 3 個裡依裝置代號挑；休息完一律重挑一次。
   // 1.38.8：休息時畫面寫的「後搜『XXX』」每秒照最新同步重挑，寫的就是等一下真的要搜的字（1.38.7 拿掉字，使用者要直接寫）。
-  if (window.top !== window.self) return;
+  if (window.top !== window.self && !window.__cp30framed) return;
+  // 1.39.0 外框看門（12-06 使用者：腳本死掉就沒人知道，「停太久就重新整理」）：
+  //   換字、翻頁都是整頁跳轉，跳過去那頁卡住時腳本跟著死（12-06 老婆 14:58、Lalo 15:58 各卡 2.5～3.5 小時）。
+  //   改成最外層頁面永遠不跳：把酷澎放進全螢幕的框裡跑，外層把主程式送進框裡；框裡 90 秒沒心跳就把框重開。
+  //   框裡的腳本一直沒跑起來（90 秒）→ 今天改回一般模式，不會比以前差。先只開給 FRAME_DEVS 裡的手機。
+  const FRAME_DEVS = ['phone-59wnpb'];
+  if (window.top === window.self) {
+    const fday = new Date().toLocaleDateString('sv');
+    let foff = null; try { foff = JSON.parse(localStorage.getItem('cp30frameOff') || 'null'); } catch (e) {}
+    const fdev = localStorage.getItem('cp30dev') || '';
+    const fwant = ((/iPhone|iPad/.test(navigator.userAgent) && FRAME_DEVS.includes(fdev.replace(/"/g, ''))) || localStorage.getItem('cp30frameTest') === '1')
+      && !(foff && foff.day === fday) && (/(?:^|\/)search(?:\/|$)/.test(location.pathname) || location.pathname.startsWith('/categories/'));
+    const FCODE = fwant ? (localStorage.getItem('cp30code') || localStorage.getItem('cp30newcode') || '') : '';
+    if (fwant && FCODE.includes('==UserScript==')) {
+      const FL = m => { try { const l = JSON.parse(localStorage.getItem('cp30log') || '[]'); l.push([Date.now(), '外框：' + m]); if (l.length > 200) l.splice(0, l.length - 200); localStorage.setItem('cp30log', JSON.stringify(l)); } catch (e) {} };
+      const FD = (ev, x) => { try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify(Object.assign({ d: fdev.replace(/"/g, ''), v: '1.39.0', ev }, x || {})) }).catch(() => {}); } catch (e) {} };
+      const FARGS = [typeof GM !== 'undefined' ? GM : undefined, typeof GM_xmlhttpRequest !== 'undefined' ? GM_xmlhttpRequest : undefined,
+                     typeof GM_openInTab !== 'undefined' ? GM_openInTab : undefined, typeof GM_notification !== 'undefined' ? GM_notification : undefined];
+      const st = document.createElement('style');
+      st.textContent = 'html,body{overflow:hidden!important;height:100%!important}body>*:not(#cp30frame){display:none!important}';
+      document.documentElement.appendChild(st);
+      const f = document.createElement('iframe');
+      f.id = 'cp30frame'; f.allow = 'screen-wake-lock';
+      f.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;height:100dvh;border:0;margin:0;padding:0;z-index:2147483647;background:#fff;display:block!important';
+      f.src = location.href;
+      document.body.appendChild(f);
+      const inject = () => {
+        try {
+          const w = f.contentWindow, d = f.contentDocument;
+          if (!w || !d || w.__cp30framed || d.readyState === 'loading' || !d.body || !/coupang\.com$/.test(w.location.hostname)) return;
+          w.__cp30framed = 1; w.__cp30loader = 1;
+          w.Function('GM', 'GM_xmlhttpRequest', 'GM_openInTab', 'GM_notification', FCODE).apply(w, FARGS);
+        } catch (e) { FL('送程式進框失敗 ' + String(e && e.message || e).slice(0, 60)); }
+      };
+      f.addEventListener('load', inject);
+      setInterval(inject, 1000);
+      // 外層自己保持螢幕亮著（框裡可能拿不到權限）
+      let lock = null;
+      const keep = async () => { if (document.visibilityState !== 'visible' || lock || !navigator.wakeLock) return; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch (e) {} };
+      setInterval(keep, 5000); keep();
+      const t0 = Date.now(); let ever = false, lastReset = 0, resets = 0;
+      FL('啟動，酷澎放進框裡跑');
+      setInterval(() => {
+        const now = Date.now(), b = +localStorage.getItem('cp30beat') || 0;
+        if (b > t0) ever = true;
+        if (!ever && now - t0 > 90000) {
+          localStorage.setItem('cp30frameOff', JSON.stringify({ day: fday, why: 'no_beat' }));
+          FL('框裡的腳本 90 秒沒跑起來，今天改回一般模式'); FD('frame_fail');
+          setTimeout(() => location.reload(), 1500); return;
+        }
+        if (ever && now - b > 90000 && now - lastReset > 90000 && document.visibilityState === 'visible') {
+          lastReset = now; resets++;
+          const u = localStorage.getItem('cp30frameUrl') || location.href.split('#')[0];
+          FL('框裡 ' + Math.round((now - b) / 1000) + ' 秒沒動靜，重開框（第 ' + resets + ' 次）'); FD('frame_reset', { sec: Math.round((now - b) / 1000), n: resets });
+          try { f.contentWindow.stop(); } catch (e) {}
+          f.src = u;
+        }
+      }, 5000);
+      return;
+    }
+  }
+  if (window.__cp30framed) setInterval(() => {
+    try {
+      localStorage.setItem('cp30beat', String(Date.now()));
+      if (/(?:^|\/)search(?:\/|$)/.test(location.pathname) || location.pathname.startsWith('/categories/')) localStorage.setItem('cp30frameUrl', location.href.split('#')[0]);
+    } catch (e) {}
+  }, 5000);
   // 1.38.2：兩台搶同一個字——換字前先收一次頻道再決定；開搜後才發現別台先搶了就讓出、換下一個字。
   //         同步訊息不再重送：送出中的 2.5 分鐘內不重送、收頻道時看到自己的訊息就算送到；換字的「我來搜」只送一次。
   // 1.37.9：搜尋分頁在背景超過 2 分鐘沒更新時，商品頁也會拉回（原本停住不說原因）；回報上限改每小時 15 次。
@@ -59,7 +125,7 @@
         if (q.d !== hk) { q.d = hk; q.n = 0; }
         if ((q.n || 0) < 15) {
           q.n = (q.n || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-          fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.11', ev: 'product_no_return', min: Math.round((now - snap.t) / 60000), path: redirectPath, d0: Object.keys(d).filter(k => d[k]).join(',') }) }).catch(() => {});
+          fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.39.0', ev: 'product_no_return', min: Math.round((now - snap.t) / 60000), path: redirectPath, d0: Object.keys(d).filter(k => d[k]).join(',') }) }).catch(() => {});
         }
       }
     } catch (e) {}
@@ -69,7 +135,7 @@
       if (q.d !== hk) { q.d = hk; q.n = 0; }
       if ((q.n || 0) < 20) {
         q.n = (q.n || 0) + 1; localStorage.setItem('cp30diagP', JSON.stringify(q));
-        const body = JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.11', ev: 'product_page', path: redirectPath, via, running: !!running,
+        const body = JSON.stringify({ d: (read('cp30dev') || ''), v: '1.39.0', ev: 'product_page', path: redirectPath, via, running: !!running,
           snapAge: read('cp30snap') ? Math.round((now - read('cp30snap').t) / 1000) : null, aliveAge: alive ? Math.round((now - alive.t) / 1000) : null,
           tabRunning, leaveAge: leave ? Math.round((now - leave.t) / 1000) : null, ref: document.referrer.slice(0, 80) });
         const u = 'https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99';
@@ -111,7 +177,7 @@
           q.n = q.n || 0;
           if ((q.productReturn || 0) < 3 && q.n < 15) {
             q.n++; q.productReturn = (q.productReturn || 0) + 1; localStorage.setItem('cp30diagQ', JSON.stringify(q));
-            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.38.11', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
+            fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', keepalive: true, body: JSON.stringify({ d: (read('cp30dev') || ''), v: '1.39.0', ev: 'auto_redirect_return', x: diag, ref: document.referrer, url: snap.href, path: redirectPath, search: searched }) }).catch(() => {});
           }
           localStorage.removeItem('cp30leaveProduct');
           if (repeatRedirect && searched) {
@@ -130,7 +196,7 @@
   // 1.36.1：ntfy 免費版每個網路位址每天只能送 250 則（同步、我來搜、找到的都要用），診斷每天最多 15 則
   // 1.37.9：回報上限從一天 15 次改成每小時 15 次（一天 15 次到半夜就用完，Mac 看不到手機後來怎樣）
   const diagQuota = () => { try { const d = new Date().toLocaleDateString('sv') + ' ' + new Date().getHours(), q = JSON.parse(localStorage.getItem('cp30diagQ') || '{}'); if (q.d !== d) { q.d = d; q.n = 0; } if (q.n >= 15) return false; q.n++; localStorage.setItem('cp30diagQ', JSON.stringify(q)); return true; } catch (e) { return false; } };
-  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.38.11', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
+  const EARLY = (ev, x) => { if (!diagQuota()) return; try { fetch('https://ntfy.envs.net/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ ev, x: String(x || '').slice(0, 300), v: '1.39.0', loader: !!window.__cp30loader, url: location.pathname, ua: (navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh)[^;)]*/) || [''])[0].slice(0, 30), dev: (localStorage.getItem('cp30dev') || '').replace(/"/g, '') }) }).catch(() => {}); } catch (e) {} };
   // （1.36.0：不再每次載入都送「開始」，只在出錯時送；家裡所有裝置共用一個網路位址，ntfy 免費額度每分鐘約 12 次，翻頁太頻繁會被擋）
   addEventListener('error', e => EARLY('error', (e.message || '') + ' @' + (e.lineno || '')));
   addEventListener('unhandledrejection', e => EARLY('reject', e.reason && (e.reason.stack || e.reason)));
@@ -211,7 +277,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.38.11';
+  const VER = '1.39.0';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
