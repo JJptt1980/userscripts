@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.1.0
+// @version      1.2.0
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -29,7 +29,11 @@
 
   // 只加入暫停符號與播放清單按鈕兩個輕量介面。
   const style = document.createElement('style');
-  style.textContent = `#ytlite-paused{display:none;position:fixed;z-index:2147483000;left:50%;top:50%;transform:translate(-50%,-50%);width:96px;height:96px;border-radius:50%;background:#0009;color:white;align-items:center;justify-content:center;font:48px system-ui;pointer-events:none}html.ytlite-full #ytlite-paused.show{display:flex}#ytlite-list{display:none;position:fixed;right:16px;bottom:16px;z-index:2147483001;padding:12px 16px;border-radius:24px;background:#222;color:white;text-decoration:none;font:16px system-ui}#ytlite-list.show{display:block}`;
+  style.textContent = `#ytlite-paused{display:none;position:fixed;z-index:2147483000;left:50%;top:50%;transform:translate(-50%,-50%);width:96px;height:96px;border-radius:50%;background:#0009;color:white;align-items:center;justify-content:center;font:48px system-ui;pointer-events:none}html.ytlite-full #ytlite-paused.show{display:flex}#ytlite-list{display:none;position:fixed;right:16px;bottom:16px;z-index:2147483001;padding:12px 16px;border-radius:24px;background:#222;color:white;text-decoration:none;font:16px system-ui}#ytlite-list.show{display:block}
+    /* 首頁：一排 5 部、藏分類籤列與 Shorts 區，一頁多看幾部 */
+    ytd-browse[page-subtype=home] ytd-rich-grid-renderer{--ytd-rich-grid-items-per-row:5!important;--ytd-rich-grid-posts-per-row:5!important}
+    ytd-browse[page-subtype=home] #header.ytd-rich-grid-renderer,ytd-browse[page-subtype=home] ytd-rich-section-renderer{display:none!important}
+    ytd-browse[page-subtype=home] ytd-rich-item-renderer{margin-bottom:16px!important}`;
   document.head.appendChild(style);
   const pausedMark = document.createElement('div'); pausedMark.id = 'ytlite-paused'; pausedMark.textContent = '⏸';
   document.body.appendChild(pausedMark);
