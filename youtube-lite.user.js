@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.3.0
+// @version      1.3.1
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -41,9 +41,9 @@
   document.body.appendChild(pausedMark);
   const playlist = document.createElement('a'); playlist.id = 'ytlite-list'; playlist.href = '/feed/playlists'; playlist.innerHTML = '<b>☰</b>播放清單';
   // 放在左邊窄選單「個人中心」下面（選單是 YouTube 晚點才畫出來，抓幾次）
-  function placeList() { const g = document.querySelector('ytd-mini-guide-renderer #items');
-    if (g && playlist.parentNode !== g) g.appendChild(playlist); return !!g; }
-  [0, 1000, 3000, 6000].forEach(t => setTimeout(placeList, t));
+  function placeList() { const all = document.querySelectorAll('ytd-mini-guide-entry-renderer'), last = all[all.length - 1];
+    if (last && last.nextElementSibling !== playlist) last.after(playlist); return !!last; }
+  [0, 1000, 2500, 5000, 9000, 15000].forEach(t => setTimeout(placeList, t));
 
   // 只在首頁顯示播放清單捷徑，支援 YouTube 單頁導覽。
   function updatePage() { placeList();
