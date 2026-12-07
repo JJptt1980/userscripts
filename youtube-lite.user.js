@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.4.1
+// @version      1.4.2
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -36,7 +36,7 @@
   // 只加入暫停符號與播放清單按鈕兩個輕量介面。
   const style = document.createElement('style');
   style.textContent = `#ytlite-paused{display:none;position:fixed;z-index:2147483000;left:50%;top:50%;transform:translate(-50%,-50%);width:96px;height:96px;border-radius:50%;background:#0009;color:white;align-items:center;justify-content:center;font:48px system-ui;pointer-events:none}html.ytlite-full #ytlite-paused.show{display:flex}#ytlite-list{display:none;position:fixed;right:16px;bottom:16px;z-index:2147483001;padding:12px 16px;border-radius:24px;background:#222;color:white;text-decoration:none;font:16px system-ui}#ytlite-list.show{display:block}
-    html.ytlite-fake,html.ytlite-fake body{overflow:hidden!important}html.ytlite-fake #masthead-container{display:none!important}
+    html.ytlite-fake,html.ytlite-fake body{overflow:hidden!important}html.ytlite-fake #masthead-container,html.ytlite-fake #secondary,html.ytlite-fake #below,html.ytlite-fake ytd-watch-metadata,html.ytlite-fake #related,html.ytlite-fake ytd-mini-guide-renderer,html.ytlite-fake tp-yt-app-drawer{display:none!important}html.ytlite-fake ytd-watch-flexy,html.ytlite-fake ytd-watch-flexy *{contain:none!important;transform:none!important}
     html.ytlite-fake #movie_player{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;z-index:2147482000!important;background:#000}
     html.ytlite-fake #movie_player video{left:0!important;top:0!important;width:100vw!important;height:100vh!important;object-fit:contain}
     /* 首頁：一排 5 部、藏分類籤列與 Shorts 區，一頁多看幾部 */
