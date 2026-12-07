@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.3.1
+// @version      1.3.2
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -29,7 +29,7 @@
 
   // 只加入暫停符號與播放清單按鈕兩個輕量介面。
   const style = document.createElement('style');
-  style.textContent = `#ytlite-paused{display:none;position:fixed;z-index:2147483000;left:50%;top:50%;transform:translate(-50%,-50%);width:96px;height:96px;border-radius:50%;background:#0009;color:white;align-items:center;justify-content:center;font:48px system-ui;pointer-events:none}html.ytlite-full #ytlite-paused.show{display:flex}#ytlite-list{display:flex;flex-direction:column;align-items:center;padding:16px 0 14px;color:var(--yt-spec-text-primary,#fff);text-decoration:none;font:10px Roboto,system-ui;border-radius:10px}#ytlite-list b{font:24px/1 system-ui;margin-bottom:6px;font-weight:400}#ytlite-list:hover{background:var(--yt-spec-10-percent-layer,#fff2)}
+  style.textContent = `#ytlite-paused{display:none;position:fixed;z-index:2147483000;left:50%;top:50%;transform:translate(-50%,-50%);width:96px;height:96px;border-radius:50%;background:#0009;color:white;align-items:center;justify-content:center;font:48px system-ui;pointer-events:none}html.ytlite-full #ytlite-paused.show{display:flex}#ytlite-list{display:none;position:fixed;right:16px;bottom:16px;z-index:2147483001;padding:12px 16px;border-radius:24px;background:#222;color:white;text-decoration:none;font:16px system-ui}#ytlite-list.show{display:block}
     /* 首頁：一排 5 部、藏分類籤列與 Shorts 區，一頁多看幾部 */
     ytd-browse[page-subtype=home] ytd-rich-grid-renderer,ytd-browse[page-subtype=home] ytd-rich-item-renderer{--ytd-rich-grid-items-per-row:5!important;--ytd-rich-grid-posts-per-row:5!important}
     ytd-browse[page-subtype=home] ytd-rich-item-renderer{width:auto!important;max-width:none!important;min-width:0!important;margin:0!important}
@@ -39,14 +39,11 @@
   document.head.appendChild(style);
   const pausedMark = document.createElement('div'); pausedMark.id = 'ytlite-paused'; pausedMark.textContent = '⏸';
   document.body.appendChild(pausedMark);
-  const playlist = document.createElement('a'); playlist.id = 'ytlite-list'; playlist.href = '/feed/playlists'; playlist.innerHTML = '<b>☰</b>播放清單';
-  // 放在左邊窄選單「個人中心」下面（選單是 YouTube 晚點才畫出來，抓幾次）
-  function placeList() { const all = document.querySelectorAll('ytd-mini-guide-entry-renderer'), last = all[all.length - 1];
-    if (last && last.nextElementSibling !== playlist) last.after(playlist); return !!last; }
-  [0, 1000, 2500, 5000, 9000, 15000].forEach(t => setTimeout(placeList, t));
+  const playlist = document.createElement('a'); playlist.id = 'ytlite-list'; playlist.href = '/feed/playlists'; playlist.textContent = '☰ 播放清單';
+  document.body.appendChild(playlist);
 
   // 只在首頁顯示播放清單捷徑，支援 YouTube 單頁導覽。
-  function updatePage() { placeList();
+  function updatePage() { playlist.classList.toggle('show', location.pathname === '/');
     document.documentElement.classList.toggle('ytlite-home', location.pathname === '/'); }
   updatePage();
   document.addEventListener('yt-navigate-finish', updatePage);
