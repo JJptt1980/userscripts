@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.2.7
+// @version      1.2.8
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -33,7 +33,7 @@
     /* 首頁：一排 5 部、藏分類籤列與 Shorts 區，一頁多看幾部 */
     ytd-browse[page-subtype=home] ytd-rich-grid-renderer,ytd-browse[page-subtype=home] ytd-rich-item-renderer{--ytd-rich-grid-items-per-row:5!important;--ytd-rich-grid-posts-per-row:5!important}
     ytd-browse[page-subtype=home] ytd-rich-item-renderer{width:auto!important;max-width:none!important;min-width:0!important;margin:0!important}
-    ytd-browse[page-subtype=home] ytd-feed-filter-chip-bar-renderer,ytd-browse[page-subtype=home] #frosted-glass,ytd-browse[page-subtype=home] ytd-rich-section-renderer{display:none!important}
+    ytd-browse[page-subtype=home] ytd-feed-filter-chip-bar-renderer,html.ytlite-home #frosted-glass,ytd-browse[page-subtype=home] ytd-rich-section-renderer{display:none!important}
     ytd-browse[page-subtype=home] ytd-rich-grid-row,ytd-browse[page-subtype=home] ytd-rich-grid-row #contents{display:contents!important}
     ytd-browse[page-subtype=home] ytd-rich-grid-renderer>#contents{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:16px 12px!important;padding:0 12px!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin:0!important}`;
   document.head.appendChild(style);
@@ -44,8 +44,7 @@
 
   // 只在首頁顯示播放清單捷徑，支援 YouTube 單頁導覽。
   function updatePage() { playlist.classList.toggle('show', location.pathname === '/');
-    setTimeout(() => { const it = document.querySelector('ytd-browse[page-subtype=home] ytd-rich-item-renderer'), mh = document.querySelector('#masthead-container'), pm = document.querySelector('#page-manager');
-      playlist.textContent = 'v127 it' + (it ? Math.round(it.getBoundingClientRect().top) : '-') + ' mh' + (mh ? Math.round(mh.getBoundingClientRect().bottom) : '-') + ' pm' + (pm ? Math.round(pm.getBoundingClientRect().top) : '-') + ' sy' + Math.round(scrollY) + ' H' + innerHeight; }, 5000); }
+    document.documentElement.classList.toggle('ytlite-home', location.pathname === '/'); }
   updatePage();
   document.addEventListener('yt-navigate-finish', updatePage);
 
