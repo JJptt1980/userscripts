@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.5.0
+// @version      1.5.1
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -68,9 +68,13 @@
   function showControls() { clearTimeout(hideControlsTimer); controls.classList.add('show'); updateRateButton(); updateTime(); const v = video(); if (v) ['timeupdate', 'play', 'pause'].forEach(name => v.addEventListener(name, updateTime)); hideControlsTimer = setTimeout(hideControls, 3000); }
   function clearRecommendations() { recommendationTimers.forEach(clearTimeout); recommendationTimers = []; recommendationsFetched = false; recommendations.classList.remove('show'); recommendations.replaceChildren(); }
   function fetchRecommendations() { if (!isFull() || recommendationsFetched) return; recommendationsFetched = true;
-    const links = [...document.querySelectorAll('ytd-watch-next-secondary-results-renderer a#thumbnail[href*="/watch"], yt-lockup-view-model a[href*="/watch"]')].slice(0, 8);
+    const seen = new Set([new URLSearchParams(location.search).get('v')]);
+    const links = [...document.querySelectorAll('#secondary a[href*="/watch?v="], #related a[href*="/watch?v="]')];
     if (!links.length) { recommendationsFetched = false; return; }
-    links.forEach(a => { const img = a.querySelector('img'), box = a.closest('ytd-compact-video-renderer, yt-lockup-view-model') || a; const title = box.querySelector('#video-title, h3, yt-lockup-metadata-view-model')?.textContent?.trim() || a.getAttribute('aria-label') || ''; if (!img || !img.src) return; const card = document.createElement('a'); card.href = a.href; card.addEventListener('click', e => { e.preventDefault(); location.href = a.href; }); const picture = document.createElement('img'); picture.src = img.src; const caption = document.createElement('span'); caption.textContent = title; card.append(picture, caption); recommendations.appendChild(card); });
+    for (const a of links) { if (recommendations.childElementCount >= 8) break; const id = new URL(a.href, location.href).searchParams.get('v'); if (!id || seen.has(id)) continue;
+      const box = a.closest('ytd-compact-video-renderer, yt-lockup-view-model, ytd-playlist-panel-video-renderer') || a; const title = (box.querySelector('#video-title, h3, yt-lockup-metadata-view-model')?.textContent || a.getAttribute('aria-label') || a.title || '').trim(); if (!title) continue; seen.add(id);
+      const card = document.createElement('a'); card.href = '/watch?v=' + id; card.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); location.href = card.href; });
+      const picture = document.createElement('img'); picture.src = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg'; const caption = document.createElement('span'); caption.textContent = title; card.append(picture, caption); recommendations.appendChild(card); }
     if (recommendations.childElementCount) recommendations.classList.add('show'); else recommendationsFetched = false;
   }
   function enterFullscreenUI() { if (!isFull()) return; clearRecommendations(); fetchRecommendations(); recommendationTimers = [1000, 3000].map(delay => setTimeout(() => { if (!recommendations.classList.contains('show')) fetchRecommendations(); }, delay)); }
