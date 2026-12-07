@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.3.2
+// @version      1.3.3
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -23,7 +23,11 @@
 
   localStorage.setItem('ytlite-installed', '1');   // 讓舊版全螢幕腳本看到就自動停用
   const RATE_KEY = 'ytfs-rate';
-  const touch = matchMedia('(pointer: coarse)').matches;
+  const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+  // 暫時除錯：左上角小字顯示狀態
+  const dbg = document.createElement('div'); dbg.style.cssText = 'position:fixed;left:0;top:0;z-index:2147483647;background:#000c;color:#0f0;font:12px monospace;padding:2px 4px;pointer-events:none';
+  const D = { t: touch ? 1 : 0, mtp: navigator.maxTouchPoints, clk: 0, fs: 0, nav: 0, err: '' }; const showD = () => { dbg.textContent = 'v133 ' + JSON.stringify(D); if (!dbg.isConnected && document.body) document.body.appendChild(dbg); };
+  addEventListener('error', e => { D.err = String(e.message).slice(0, 40); showD(); }); setTimeout(showD, 500);
   const player = () => document.querySelector('#movie_player');
   const video = () => document.querySelector('#movie_player video.html5-main-video');
 
@@ -43,7 +47,7 @@
   document.body.appendChild(playlist);
 
   // 只在首頁顯示播放清單捷徑，支援 YouTube 單頁導覽。
-  function updatePage() { playlist.classList.toggle('show', location.pathname === '/');
+  function updatePage() { D.nav++; showD && showD(); playlist.classList.toggle('show', location.pathname === '/');
     document.documentElement.classList.toggle('ytlite-home', location.pathname === '/'); }
   updatePage();
   document.addEventListener('yt-navigate-finish', updatePage);
@@ -106,7 +110,7 @@
     if (!wantFs || document.fullscreenElement || Date.now() - wantFs > 4500) { wantFs = 0; return; }
     const btn = document.querySelector('#movie_player .ytp-fullscreen-button'), v = video();
     if (location.pathname === '/watch' && btn && v && v.readyState >= 1) {
-      wantFs = 0; btn.click(); return;
+      wantFs = 0; D.fs++; showD(); btn.click(); return;
     }
     setTimeout(tryFs, 150);
   }
@@ -114,7 +118,7 @@
     if (document.fullscreenElement || !e.isTrusted) return;
     const a = e.target.closest && e.target.closest('a[href*="/watch?v="]');
     if (!a || a.closest('#movie_player')) return;
-    wantFs = Date.now(); setTimeout(tryFs, 150);
+    D.clk++; showD(); wantFs = Date.now(); setTimeout(tryFs, 150);
   }, true);
 
   // 全螢幕播放器單一 click 監聽：雙擊左右快轉，單擊中央播放／暫停。
