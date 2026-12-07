@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.3.3
+// @version      1.3.4
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -119,6 +119,14 @@
     const a = e.target.closest && e.target.closest('a[href*="/watch?v="]');
     if (!a || a.closest('#movie_player')) return;
     D.clk++; showD(); wantFs = Date.now(); setTimeout(tryFs, 150);
+  }, true);
+
+  // Via 等 WebView 只在手指點下那一刻准全螢幕：影片頁沒全螢幕時，點影片畫面就直接全螢幕
+  if (touch) document.addEventListener('click', e => {
+    const p = player();
+    if (document.fullscreenElement || location.pathname !== '/watch' || !p || !p.contains(e.target) || e.target.closest('.ytp-chrome-bottom, button')) return;
+    const btn = p.querySelector('.ytp-fullscreen-button'); if (!btn) return;
+    e.stopPropagation(); e.preventDefault(); btn.click();
   }, true);
 
   // 全螢幕播放器單一 click 監聽：雙擊左右快轉，單擊中央播放／暫停。
