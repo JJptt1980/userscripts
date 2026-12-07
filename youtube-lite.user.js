@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.4.3
+// @version      1.5.0
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -27,6 +27,7 @@
   function setFake(on) { const h = document.documentElement; if (h.classList.contains('ytlite-fake') === on) return;
     h.classList.toggle('ytlite-fake', on); h.classList.toggle('ytlite-full', on);
     const v = video(); if (on && v && v.paused) pausedMark.classList.add('show'); if (!on) pausedMark.classList.remove('show');
+    if (on) enterFullscreenUI(); else leaveFullscreenUI();
     setTimeout(() => dispatchEvent(new Event('resize')), 50); }
   const RATE_KEY = 'ytfs-rate';
   const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
@@ -37,8 +38,9 @@
   const style = document.createElement('style');
   style.textContent = `#ytlite-paused{display:none;position:fixed;z-index:2147483000;left:50%;top:50%;transform:translate(-50%,-50%);width:96px;height:96px;border-radius:50%;background:#0009;color:white;align-items:center;justify-content:center;font:48px system-ui;pointer-events:none}html.ytlite-full #ytlite-paused.show{display:flex}#ytlite-list{display:flex;flex-direction:column;align-items:center;padding:16px 0 14px;color:var(--yt-spec-text-primary,#fff);text-decoration:none;font:10px Roboto,system-ui}#ytlite-list b{font:24px/1 system-ui;margin-bottom:6px;font-weight:400}
     html.ytlite-fake,html.ytlite-fake body{overflow:hidden!important}html.ytlite-fake #masthead-container,html.ytlite-fake #secondary,html.ytlite-fake #below,html.ytlite-fake ytd-watch-metadata,html.ytlite-fake #related,html.ytlite-fake ytd-mini-guide-renderer,html.ytlite-fake tp-yt-app-drawer{display:none!important}html.ytlite-fake ytd-watch-flexy,html.ytlite-fake ytd-watch-flexy *{contain:none!important;transform:none!important}
-    html.ytlite-fake #movie_player{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;z-index:2147482000!important;background:#000}
-    html.ytlite-fake #movie_player video{left:0!important;top:0!important;width:100vw!important;height:100vh!important;object-fit:contain}
+    html.ytlite-fake #movie_player{position:fixed!important;left:0!important;top:0!important;width:calc(100vw - 180px)!important;height:100vh!important;z-index:2147482000!important;background:#000}
+    html.ytlite-fake #movie_player video{left:0!important;top:0!important;width:calc(100vw - 180px)!important;height:100vh!important;object-fit:contain}
+    #ytlite-controls{position:fixed;z-index:2147483002;left:0;top:0;width:calc(100vw - 180px);height:56px;display:none;align-items:center;justify-content:center;gap:8px;background:#000b;color:white;font:24px system-ui}#ytlite-controls.show{display:flex}#ytlite-controls button{height:56px;min-width:56px;padding:0 10px;border:0;background:transparent;color:white;font:24px system-ui}#ytlite-time{font:14px system-ui;white-space:nowrap}#ytlite-recommend{position:fixed;z-index:2147483001;right:0;top:0;width:180px;height:100vh;overflow:auto;display:none;background:#111;color:white}#ytlite-recommend.show{display:block}#ytlite-recommend a{display:block;padding:6px;color:white;text-decoration:none;font:13px/1.3 system-ui}#ytlite-recommend img{width:168px;height:95px;object-fit:cover}#ytlite-recommend span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
     /* 首頁：一排 5 部、藏分類籤列與 Shorts 區，一頁多看幾部 */
     ytd-browse[page-subtype=home] ytd-rich-grid-renderer,ytd-browse[page-subtype=home] ytd-rich-item-renderer{--ytd-rich-grid-items-per-row:5!important;--ytd-rich-grid-posts-per-row:5!important}
     ytd-browse[page-subtype=home] ytd-rich-item-renderer{width:auto!important;max-width:none!important;min-width:0!important;margin:0!important}
@@ -48,6 +50,31 @@
   document.head.appendChild(style);
   const pausedMark = document.createElement('div'); pausedMark.id = 'ytlite-paused'; pausedMark.textContent = '⏸';
   document.body.appendChild(pausedMark);
+  // 全螢幕控制列與推薦欄。
+  const controls = document.createElement('div'); controls.id = 'ytlite-controls';
+  function addControl(label, action) { const b = document.createElement('button'); b.textContent = label; b.addEventListener('click', e => { e.stopPropagation(); action(); }); controls.appendChild(b); return b; }
+  addControl('⏮', () => { const p = player(), api = p && (p.wrappedJSObject || p); if (new URLSearchParams(location.search).has('list') && api && api.previousVideo) api.previousVideo(); else history.back(); });
+  addControl('−10', () => { const v = video(); if (v) v.currentTime -= 10; });
+  const playButton = addControl('▶', () => { const v = video(); if (v) v.paused ? v.play() : v.pause(); });
+  addControl('+10', () => { const v = video(); if (v) v.currentTime += 10; });
+  addControl('⏭', () => { const p = player(), api = p && (p.wrappedJSObject || p); if (api && api.nextVideo) api.nextVideo(); });
+  const rateButton = addControl('1×', () => { const rates = [1, 1.25, 1.5, 2, 3], current = parseFloat(localStorage.getItem(RATE_KEY)) || 1, next = rates[(rates.indexOf(current) + 1) % rates.length]; localStorage.setItem(RATE_KEY, String(next)); applyRate(); updateRateButton(); });
+  const timeLabel = document.createElement('span'); timeLabel.id = 'ytlite-time'; controls.appendChild(timeLabel); document.body.appendChild(controls);
+  const recommendations = document.createElement('div'); recommendations.id = 'ytlite-recommend'; document.body.appendChild(recommendations);
+  let hideControlsTimer = 0, recommendationTimers = [], recommendationsFetched = false;
+  function updateRateButton() { rateButton.textContent = (parseFloat(localStorage.getItem(RATE_KEY)) || 1) + '×'; }
+  function updateTime() { const v = video(); if (!v) return; const fmt = n => { n = Math.floor(n || 0); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); }; timeLabel.textContent = fmt(v.currentTime) + ' / ' + fmt(v.duration); playButton.textContent = v.paused ? '▶' : '⏸'; }
+  function hideControls() { clearTimeout(hideControlsTimer); controls.classList.remove('show'); const v = video(); if (v) ['timeupdate', 'play', 'pause'].forEach(name => v.removeEventListener(name, updateTime)); }
+  function showControls() { clearTimeout(hideControlsTimer); controls.classList.add('show'); updateRateButton(); updateTime(); const v = video(); if (v) ['timeupdate', 'play', 'pause'].forEach(name => v.addEventListener(name, updateTime)); hideControlsTimer = setTimeout(hideControls, 3000); }
+  function clearRecommendations() { recommendationTimers.forEach(clearTimeout); recommendationTimers = []; recommendationsFetched = false; recommendations.classList.remove('show'); recommendations.replaceChildren(); }
+  function fetchRecommendations() { if (!isFull() || recommendationsFetched) return; recommendationsFetched = true;
+    const links = [...document.querySelectorAll('ytd-watch-next-secondary-results-renderer a#thumbnail[href*="/watch"], yt-lockup-view-model a[href*="/watch"]')].slice(0, 8);
+    if (!links.length) { recommendationsFetched = false; return; }
+    links.forEach(a => { const img = a.querySelector('img'), box = a.closest('ytd-compact-video-renderer, yt-lockup-view-model') || a; const title = box.querySelector('#video-title, h3, yt-lockup-metadata-view-model')?.textContent?.trim() || a.getAttribute('aria-label') || ''; if (!img || !img.src) return; const card = document.createElement('a'); card.href = a.href; card.addEventListener('click', e => { e.preventDefault(); location.href = a.href; }); const picture = document.createElement('img'); picture.src = img.src; const caption = document.createElement('span'); caption.textContent = title; card.append(picture, caption); recommendations.appendChild(card); });
+    if (recommendations.childElementCount) recommendations.classList.add('show'); else recommendationsFetched = false;
+  }
+  function enterFullscreenUI() { if (!isFull()) return; clearRecommendations(); fetchRecommendations(); recommendationTimers = [1000, 3000].map(delay => setTimeout(() => { if (!recommendations.classList.contains('show')) fetchRecommendations(); }, delay)); }
+  function leaveFullscreenUI() { hideControls(); clearRecommendations(); }
   const playlist = document.createElement('a'); playlist.id = 'ytlite-list'; playlist.href = '/feed/playlists'; const pIcon = document.createElement('b'); pIcon.textContent = '☰'; playlist.append(pIcon, '播放清單');   // YouTube 擋 innerHTML，只能這樣組
   // 放在左邊窄選單「個人中心」下面（選單晚點才畫出來，抓幾次）
   function placeList() { const all = document.querySelectorAll('ytd-mini-guide-entry-renderer'), last = all[all.length - 1];
@@ -58,7 +85,7 @@
   function updatePage() { if (location.pathname !== '/watch') setFake(false); placeList();
     document.documentElement.classList.toggle('ytlite-home', location.pathname === '/'); }
   updatePage();
-  document.addEventListener('yt-navigate-finish', updatePage);
+  document.addEventListener('yt-navigate-finish', () => { updatePage(); clearRecommendations(); });
 
   // 播放器進入／離開廣告時才調整，並在廣告結束還原狀態。
   let adState = null;
@@ -107,6 +134,7 @@
     document.documentElement.classList.toggle('ytlite-full', !!document.fullscreenElement);
     if (!document.fullscreenElement) pausedMark.classList.remove('show');
     else if (video() && video().paused) pausedMark.classList.add('show');
+    if (document.fullscreenElement) enterFullscreenUI(); else if (!document.documentElement.classList.contains('ytlite-fake')) leaveFullscreenUI();
   });
 
   // 廣告可能在導覽後才建立播放器；只找播放器本身，不觀察 document 子樹。
@@ -137,7 +165,7 @@
     e.stopPropagation(); e.preventDefault(); if (FAKE) setFake(true); else btn.click();
   }, true);
 
-  // 全螢幕播放器單一 click 監聽：雙擊左右快轉，單擊中央播放／暫停。
+  // 全螢幕播放器單一 click 監聽：雙擊左右快轉，單擊中央顯示控制列。
   let tapTimer = 0, tapX = 0;
   document.addEventListener('click', e => {
     const p = player(), v = video();
@@ -152,7 +180,7 @@
     }
     tapX = x;
     tapTimer = setTimeout(() => {
-      if (x >= rect.width / 3 && x <= rect.width * 2 / 3) v.paused ? v.play() : v.pause();
+      if (x >= rect.width / 3 && x <= rect.width * 2 / 3) showControls();
       tapTimer = 0;
     }, 280);
   }, true);
