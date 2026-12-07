@@ -39,3 +39,5 @@
 - 原因：小新平板效能太差，舊版重開仍 lag；決定另開新腳本、平板換裝新的
 - 規格已派 job-queue 1207-132455-a3b1（code-agent）：拿掉控制列、推薦欄、所有 setInterval
 - 下一步：驗收結果 → 平板停用舊版裝新版 → 實機截圖；另加「無線偵錯」捷徑（平板目前離線）
+- 2026-12-07 小新平板下拉選單第一格加了「無線偵錯」磚塊（settings put secure sysui_qs_tiles，前面加 custom(com.android.settings/.development.qstile.DevelopmentTiles$WirelessDebugging)）；ai-ask vision 截圖確認
+- 連平板：adb -P 5038 這次 No route（nc 卻通），改開 adb -P 5039 就連上；無線偵錯連接埠每次會變
