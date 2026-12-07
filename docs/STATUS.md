@@ -50,3 +50,5 @@
 - 教訓：之前「沒生效」是因為捷徑頁面沒重新載入、一直跑舊版。更新完要 `am force-stop org.mozilla.firefox` 再點捷徑（第一頁 YouTube 在 (1344,626)）
 - 紅色那列是 Firefox 網頁 App 的網址列：YouTube 的 manifest 是 display: minimal-ui，所以 Firefox 一定會顯示，腳本改不到
 - 1.2.4（已 push、平板還沒確認裝上）：首頁改 CSS grid 5 欄（修最右欄被切）、theme-color 改黑（想讓捷徑網址列變黑）。平板截圖仍是紅色網址列、右欄被切；再開更新頁變全空白，無法確認平板上的版本。Firefox 開了很多 raw 分頁，可能拖慢。下一步：清掉多餘分頁、用 Firefox USB 遠端偵錯直接看版本與 DOM
+- 1.2.8：首頁 5 欄完成。之前第一排上半被蓋，是 #frosted-glass（分類籤背景）不在 ytd-browse 底下，選擇器範圍寫錯；改用 html.ytlite-home。教訓：vision 截圖量不到遮罩，使用者拍照才看出來
+- 捷徑網址列紅色改不了：Firefox 捷徑開啟時就定色，網頁的 theme-color 改了沒用（1.2.5 實測 meta 已是 #000000 仍紅）
