@@ -49,3 +49,4 @@
 - 1.2.3：首頁一排 5 部、藏分類籤與 Shorts 區，實機確認一頁 10 部
 - 教訓：之前「沒生效」是因為捷徑頁面沒重新載入、一直跑舊版。更新完要 `am force-stop org.mozilla.firefox` 再點捷徑（第一頁 YouTube 在 (1344,626)）
 - 紅色那列是 Firefox 網頁 App 的網址列：YouTube 的 manifest 是 display: minimal-ui，所以 Firefox 一定會顯示，腳本改不到
+- 1.2.4（已 push、平板還沒確認裝上）：首頁改 CSS grid 5 欄（修最右欄被切）、theme-color 改黑（想讓捷徑網址列變黑）。平板截圖仍是紅色網址列、右欄被切；再開更新頁變全空白，無法確認平板上的版本。Firefox 開了很多 raw 分頁，可能拖慢。下一步：清掉多餘分頁、用 Firefox USB 遠端偵錯直接看版本與 DOM
