@@ -41,3 +41,5 @@
 - 下一步：驗收結果 → 平板停用舊版裝新版 → 實機截圖；另加「無線偵錯」捷徑（平板目前離線）
 - 2026-12-07 小新平板下拉選單第一格加了「無線偵錯」磚塊（settings put secure sysui_qs_tiles，前面加 custom(com.android.settings/.development.qstile.DevelopmentTiles$WirelessDebugging)）；ai-ask vision 截圖確認
 - 連平板：adb -P 5038 這次 No route（nc 卻通），改開 adb -P 5039 就連上；無線偵錯連接埠每次會變
+- 小新平板 adb 已改固定 5555（adb tcpip 5555，重開機會失效）；連線：adb -P 5039 connect 192.168.1.116:5555
+- 已知問題：無線偵錯磚塊在已開啟時仍是灰的（該磚塊元件預設停用，shell 無權啟用；ZUI 開發人員選項找不到「快速設定開發人員圖塊」）
