@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.2.4
+// @version      1.2.5
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -47,7 +47,9 @@
   document.body.appendChild(playlist);
 
   // 只在首頁顯示播放清單捷徑，支援 YouTube 單頁導覽。
-  function updatePage() { playlist.classList.toggle('show', location.pathname === '/'); }
+  function updatePage() { playlist.classList.toggle('show', location.pathname === '/');
+    setTimeout(() => { const c = document.querySelector('ytd-browse[page-subtype=home] ytd-rich-grid-renderer>#contents'), it = document.querySelector('ytd-browse[page-subtype=home] ytd-rich-item-renderer'), r = it && it.getBoundingClientRect(), cr = c && c.getBoundingClientRect(), m = document.querySelector('meta[name=theme-color]');
+      playlist.textContent = 'v125 ' + (c ? getComputedStyle(c).display + ' ' + Math.round(cr.left) + '-' + Math.round(cr.right) : 'noC') + ' it' + (r ? Math.round(r.left) + '/' + Math.round(r.width) : '-') + ' W' + innerWidth + ' ' + (m ? m.content : 'noM') + ' n' + document.querySelectorAll('meta[name=theme-color]').length; }, 5000); }
   updatePage();
   document.addEventListener('yt-navigate-finish', updatePage);
 
