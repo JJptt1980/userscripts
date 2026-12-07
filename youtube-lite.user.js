@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.2.3
+// @version      1.2.4
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -32,11 +32,15 @@
   style.textContent = `#ytlite-paused{display:none;position:fixed;z-index:2147483000;left:50%;top:50%;transform:translate(-50%,-50%);width:96px;height:96px;border-radius:50%;background:#0009;color:white;align-items:center;justify-content:center;font:48px system-ui;pointer-events:none}html.ytlite-full #ytlite-paused.show{display:flex}#ytlite-list{display:none;position:fixed;right:16px;bottom:16px;z-index:2147483001;padding:12px 16px;border-radius:24px;background:#222;color:white;text-decoration:none;font:16px system-ui}#ytlite-list.show{display:block}
     /* 首頁：一排 5 部、藏分類籤列與 Shorts 區，一頁多看幾部 */
     ytd-browse[page-subtype=home] ytd-rich-grid-renderer,ytd-browse[page-subtype=home] ytd-rich-item-renderer{--ytd-rich-grid-items-per-row:5!important;--ytd-rich-grid-posts-per-row:5!important}
-    ytd-browse[page-subtype=home] ytd-rich-item-renderer{width:calc(20% - 16px)!important;max-width:none!important;margin:0 8px 12px!important}
+    ytd-browse[page-subtype=home] ytd-rich-item-renderer{width:auto!important;max-width:none!important;min-width:0!important;margin:0!important}
     ytd-browse[page-subtype=home] ytd-feed-filter-chip-bar-renderer,ytd-browse[page-subtype=home] #frosted-glass,ytd-browse[page-subtype=home] ytd-rich-section-renderer{display:none!important}
     ytd-browse[page-subtype=home] ytd-rich-grid-row,ytd-browse[page-subtype=home] ytd-rich-grid-row #contents{display:contents!important}
-    ytd-browse[page-subtype=home] ytd-rich-grid-renderer>#contents{display:flex!important;flex-wrap:wrap!important}`;
+    ytd-browse[page-subtype=home] ytd-rich-grid-renderer>#contents{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:16px 12px!important;padding:0 12px!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin:0!important}`;
   document.head.appendChild(style);
+  // 捷徑上方網址列的底色跟著 theme-color 走：改成黑色
+  function blackBar() { document.querySelectorAll('meta[name=theme-color]').forEach(m => m.remove());
+    const m = document.createElement('meta'); m.name = 'theme-color'; m.content = '#000000'; document.head.appendChild(m); }
+  blackBar(); document.addEventListener('yt-navigate-finish', blackBar);
   const pausedMark = document.createElement('div'); pausedMark.id = 'ytlite-paused'; pausedMark.textContent = '⏸';
   document.body.appendChild(pausedMark);
   const playlist = document.createElement('a'); playlist.id = 'ytlite-list'; playlist.href = '/feed/playlists'; playlist.textContent = '☰ 播放清單';
