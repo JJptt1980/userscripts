@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.4.0
+// @version      1.4.1
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -23,7 +23,7 @@
 
   localStorage.setItem('ytlite-installed', '1');   // 讓舊版全螢幕腳本看到就自動停用
   const FAKE = !/Firefox/.test(navigator.userAgent);
-  const isFull = () => !!isFull() || document.documentElement.classList.contains('ytlite-fake');
+  const isFull = () => !!document.fullscreenElement || document.documentElement.classList.contains('ytlite-fake');
   function setFake(on) { const h = document.documentElement; if (h.classList.contains('ytlite-fake') === on) return;
     h.classList.toggle('ytlite-fake', on); h.classList.toggle('ytlite-full', on);
     const v = video(); if (on && v && v.paused) pausedMark.classList.add('show'); if (!on) pausedMark.classList.remove('show');
