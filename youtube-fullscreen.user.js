@@ -2,7 +2,7 @@
 // @name         YouTube 全螢幕精簡版
 // @namespace    jjptt.youtube-fullscreen
 // @author       JJptt1980
-// @version      1.7.3
+// @version      1.7.4
 // @description  不用全螢幕也能快轉（影片左右三分之一點兩下 ±10 秒、← → ±10 秒、[ ] 調倍速）；全螢幕時：右邊窄推薦欄、上方常駐控制列（播放/±10秒/上一部/下一部/倍速滑桿/進度條/字幕/隨機），平板點影片直接全螢幕、播放清單右側顯示清單且預設隨機；S 鍵切 3 倍速，藏掉商品與推薦卡；插播廣告自動靜音 16 倍速快轉、能略過就按略過
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
@@ -14,6 +14,8 @@
 
 (function () {
   'use strict';
+  // 1.7.4：裝了「YouTube 精簡版」的裝置（小新平板）自動停用這支，避免兩支打架
+  if (localStorage.getItem('ytlite-installed') === '1') return;
 
   // 1.7.0：桌面捷徑開的是手機版 m.youtube.com（每頁影片少、版面不同、篡改猴腳本也沒套到），
   //   直接換成跟 Firefox 點進去一樣的電腦版

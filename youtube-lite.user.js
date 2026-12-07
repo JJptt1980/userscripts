@@ -21,6 +21,7 @@
     return;
   }
 
+  localStorage.setItem('ytlite-installed', '1');   // 讓舊版全螢幕腳本看到就自動停用
   const RATE_KEY = 'ytfs-rate';
   const touch = matchMedia('(pointer: coarse)').matches;
   const player = () => document.querySelector('#movie_player');
