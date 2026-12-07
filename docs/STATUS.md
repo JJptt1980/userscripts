@@ -37,8 +37,11 @@
 
 ## YouTube 精簡版（youtube-lite.user.js，2026-12-07 開工）
 - 原因：小新平板效能太差，舊版重開仍 lag；決定另開新腳本、平板換裝新的
-- 規格已派 job-queue 1207-132455-a3b1（code-agent）：拿掉控制列、推薦欄、所有 setInterval
-- 下一步：驗收結果 → 平板停用舊版裝新版 → 實機截圖；另加「無線偵錯」捷徑（平板目前離線）
+- 目前 1.1.0：自動全螢幕、廣告靜音快轉、全螢幕左右點兩下 ±10 秒／中間點一下暫停、暫停符號、切走暫停、首頁播放清單鈕、記住倍速、全螢幕往下滑跳出並回首頁；沒有控制列、推薦欄、計時器
+- 舊版 1.7.4：localStorage 有 ytlite-installed 就自動停用（只有裝了精簡版的小新平板會停）
+- 平板兩支都已更新（Tampermonkey 更新鈕 (136,709)；raw 網址要用 commit hash 避開快取，第一次開可能只顯示原始碼，按重新整理才跳更新頁）
+- 使用者從桌面捷徑開 YouTube，不要改成用 Firefox 開
+- 下一步：使用者實際用看看還 lag 不 lag；往下滑回首頁還沒實機測
 - 2026-12-07 小新平板下拉選單第一格加了「無線偵錯」磚塊（settings put secure sysui_qs_tiles，前面加 custom(com.android.settings/.development.qstile.DevelopmentTiles$WirelessDebugging)）；ai-ask vision 截圖確認
 - 連平板：adb -P 5038 這次 No route（nc 卻通），改開 adb -P 5039 就連上；無線偵錯連接埠每次會變
 - 小新平板 adb 已改固定 5555（adb tcpip 5555，重開機會失效）；連線：adb -P 5039 connect 192.168.1.116:5555
