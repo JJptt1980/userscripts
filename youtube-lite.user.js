@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.3.4
+// @version      1.4.0
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -22,18 +22,23 @@
   }
 
   localStorage.setItem('ytlite-installed', '1');   // 讓舊版全螢幕腳本看到就自動停用
+  const FAKE = !/Firefox/.test(navigator.userAgent);
+  const isFull = () => !!isFull() || document.documentElement.classList.contains('ytlite-fake');
+  function setFake(on) { const h = document.documentElement; if (h.classList.contains('ytlite-fake') === on) return;
+    h.classList.toggle('ytlite-fake', on); h.classList.toggle('ytlite-full', on);
+    const v = video(); if (on && v && v.paused) pausedMark.classList.add('show'); if (!on) pausedMark.classList.remove('show');
+    setTimeout(() => dispatchEvent(new Event('resize')), 50); }
   const RATE_KEY = 'ytfs-rate';
   const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
-  // 暫時除錯：左上角小字顯示狀態
-  const dbg = document.createElement('div'); dbg.style.cssText = 'position:fixed;left:0;top:0;z-index:2147483647;background:#000c;color:#0f0;font:12px monospace;padding:2px 4px;pointer-events:none';
-  const D = { t: touch ? 1 : 0, mtp: navigator.maxTouchPoints, clk: 0, fs: 0, nav: 0, err: '' }; const showD = () => { dbg.textContent = 'v133 ' + JSON.stringify(D); if (!dbg.isConnected && document.body) document.body.appendChild(dbg); };
-  addEventListener('error', e => { D.err = String(e.message).slice(0, 40); showD(); }); setTimeout(showD, 500);
   const player = () => document.querySelector('#movie_player');
   const video = () => document.querySelector('#movie_player video.html5-main-video');
 
   // 只加入暫停符號與播放清單按鈕兩個輕量介面。
   const style = document.createElement('style');
   style.textContent = `#ytlite-paused{display:none;position:fixed;z-index:2147483000;left:50%;top:50%;transform:translate(-50%,-50%);width:96px;height:96px;border-radius:50%;background:#0009;color:white;align-items:center;justify-content:center;font:48px system-ui;pointer-events:none}html.ytlite-full #ytlite-paused.show{display:flex}#ytlite-list{display:none;position:fixed;right:16px;bottom:16px;z-index:2147483001;padding:12px 16px;border-radius:24px;background:#222;color:white;text-decoration:none;font:16px system-ui}#ytlite-list.show{display:block}
+    html.ytlite-fake,html.ytlite-fake body{overflow:hidden!important}html.ytlite-fake #masthead-container{display:none!important}
+    html.ytlite-fake #movie_player{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;z-index:2147482000!important;background:#000}
+    html.ytlite-fake #movie_player video{left:0!important;top:0!important;width:100vw!important;height:100vh!important;object-fit:contain}
     /* 首頁：一排 5 部、藏分類籤列與 Shorts 區，一頁多看幾部 */
     ytd-browse[page-subtype=home] ytd-rich-grid-renderer,ytd-browse[page-subtype=home] ytd-rich-item-renderer{--ytd-rich-grid-items-per-row:5!important;--ytd-rich-grid-posts-per-row:5!important}
     ytd-browse[page-subtype=home] ytd-rich-item-renderer{width:auto!important;max-width:none!important;min-width:0!important;margin:0!important}
@@ -47,7 +52,7 @@
   document.body.appendChild(playlist);
 
   // 只在首頁顯示播放清單捷徑，支援 YouTube 單頁導覽。
-  function updatePage() { D.nav++; showD && showD(); playlist.classList.toggle('show', location.pathname === '/');
+  function updatePage() { if (location.pathname !== '/watch') setFake(false); playlist.classList.toggle('show', location.pathname === '/');
     document.documentElement.classList.toggle('ytlite-home', location.pathname === '/'); }
   updatePage();
   document.addEventListener('yt-navigate-finish', updatePage);
@@ -107,33 +112,33 @@
   // 觸控裝置點影片連結後，沿用舊版 tryFs 的短暫重試方式進入全螢幕。
   let wantFs = 0;
   function tryFs() {
-    if (!wantFs || document.fullscreenElement || Date.now() - wantFs > 4500) { wantFs = 0; return; }
+    if (!wantFs || isFull() || Date.now() - wantFs > 4500) { wantFs = 0; return; }
     const btn = document.querySelector('#movie_player .ytp-fullscreen-button'), v = video();
     if (location.pathname === '/watch' && btn && v && v.readyState >= 1) {
-      wantFs = 0; D.fs++; showD(); btn.click(); return;
+      wantFs = 0; if (FAKE) setFake(true); else btn.click(); return;
     }
     setTimeout(tryFs, 150);
   }
   if (touch) document.addEventListener('click', e => {
-    if (document.fullscreenElement || !e.isTrusted) return;
+    if (isFull() || !e.isTrusted) return;
     const a = e.target.closest && e.target.closest('a[href*="/watch?v="]');
     if (!a || a.closest('#movie_player')) return;
-    D.clk++; showD(); wantFs = Date.now(); setTimeout(tryFs, 150);
+    wantFs = Date.now(); setTimeout(tryFs, 150);
   }, true);
 
   // Via 等 WebView 只在手指點下那一刻准全螢幕：影片頁沒全螢幕時，點影片畫面就直接全螢幕
   if (touch) document.addEventListener('click', e => {
     const p = player();
-    if (document.fullscreenElement || location.pathname !== '/watch' || !p || !p.contains(e.target) || e.target.closest('.ytp-chrome-bottom, button')) return;
+    if (isFull() || location.pathname !== '/watch' || !p || !p.contains(e.target) || e.target.closest('.ytp-chrome-bottom, button')) return;
     const btn = p.querySelector('.ytp-fullscreen-button'); if (!btn) return;
-    e.stopPropagation(); e.preventDefault(); btn.click();
+    e.stopPropagation(); e.preventDefault(); if (FAKE) setFake(true); else btn.click();
   }, true);
 
   // 全螢幕播放器單一 click 監聽：雙擊左右快轉，單擊中央播放／暫停。
   let tapTimer = 0, tapX = 0;
   document.addEventListener('click', e => {
     const p = player(), v = video();
-    if (!document.fullscreenElement || !p || !v || !p.contains(e.target) || e.target.closest('button, .ytp-chrome-bottom')) return;
+    if (!isFull() || !p || !v || !p.contains(e.target) || e.target.closest('button, .ytp-chrome-bottom')) return;
     e.stopPropagation(); e.preventDefault();   // 不讓 YouTube 自己再切一次播放／暫停
     const rect = p.getBoundingClientRect(), x = e.clientX - rect.left;
     if (e.detail > 1) {
@@ -152,7 +157,7 @@
   // 全螢幕時擋掉 YouTube 的雙擊（原本會退出全螢幕）
   document.addEventListener('dblclick', e => {
     const p = player();
-    if (document.fullscreenElement && p && p.contains(e.target)) { e.stopPropagation(); e.preventDefault(); }
+    if (isFull() && p && p.contains(e.target)) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 
   // 使用者在 YouTube 選單改倍速時記下來（廣告中的 16 倍不記）
@@ -162,12 +167,12 @@
 
   // 全螢幕往下滑：跳出全螢幕並回 YouTube 首頁
   let sy = null, sx = 0;
-  document.addEventListener('touchstart', e => { sy = document.fullscreenElement ? e.touches[0].clientY : null; sx = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchstart', e => { sy = isFull() ? e.touches[0].clientY : null; sx = e.touches[0].clientX; }, { passive: true });
   document.addEventListener('touchend', e => {
     if (sy === null) return;
     const t = e.changedTouches[0], dy = t.clientY - sy; sy = null;
     if (dy > 150 && Math.abs(t.clientX - sx) < dy / 2) {
-      document.exitFullscreen().finally(() => { location.href = '/'; });
+      if (FAKE) { setFake(false); location.href = '/'; } else document.exitFullscreen().finally(() => { location.href = '/'; });
     }
   }, { passive: true });
 
