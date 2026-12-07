@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.0.0
+// @version      1.1.0
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -139,6 +139,17 @@
   document.addEventListener('ratechange', e => {
     if (e.target === video() && !adState && !(player() && player().classList.contains('ad-showing'))) localStorage.setItem(RATE_KEY, String(e.target.playbackRate));
   }, true);
+
+  // 全螢幕往下滑：跳出全螢幕並回 YouTube 首頁
+  let sy = null, sx = 0;
+  document.addEventListener('touchstart', e => { sy = document.fullscreenElement ? e.touches[0].clientY : null; sx = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (sy === null) return;
+    const t = e.changedTouches[0], dy = t.clientY - sy; sy = null;
+    if (dy > 150 && Math.abs(t.clientX - sx) < dy / 2) {
+      document.exitFullscreen().finally(() => { location.href = '/'; });
+    }
+  }, { passive: true });
 
   // 切到背景時暫停，避免平板繼續消耗效能。
   document.addEventListener('visibilitychange', () => {
