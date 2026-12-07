@@ -2,7 +2,7 @@
 // @name         YouTube 精簡版
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
-// @version      1.2.5
+// @version      1.2.6
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
@@ -37,19 +37,13 @@
     ytd-browse[page-subtype=home] ytd-rich-grid-row,ytd-browse[page-subtype=home] ytd-rich-grid-row #contents{display:contents!important}
     ytd-browse[page-subtype=home] ytd-rich-grid-renderer>#contents{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:16px 12px!important;padding:0 12px!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin:0!important}`;
   document.head.appendChild(style);
-  // 捷徑上方網址列的底色跟著 theme-color 走：改成黑色
-  function blackBar() { document.querySelectorAll('meta[name=theme-color]').forEach(m => m.remove());
-    const m = document.createElement('meta'); m.name = 'theme-color'; m.content = '#000000'; document.head.appendChild(m); }
-  blackBar(); document.addEventListener('yt-navigate-finish', blackBar);
   const pausedMark = document.createElement('div'); pausedMark.id = 'ytlite-paused'; pausedMark.textContent = '⏸';
   document.body.appendChild(pausedMark);
   const playlist = document.createElement('a'); playlist.id = 'ytlite-list'; playlist.href = '/feed/playlists'; playlist.textContent = '☰ 播放清單';
   document.body.appendChild(playlist);
 
   // 只在首頁顯示播放清單捷徑，支援 YouTube 單頁導覽。
-  function updatePage() { playlist.classList.toggle('show', location.pathname === '/');
-    setTimeout(() => { const c = document.querySelector('ytd-browse[page-subtype=home] ytd-rich-grid-renderer>#contents'), it = document.querySelector('ytd-browse[page-subtype=home] ytd-rich-item-renderer'), r = it && it.getBoundingClientRect(), cr = c && c.getBoundingClientRect(), m = document.querySelector('meta[name=theme-color]');
-      playlist.textContent = 'v125 ' + (c ? getComputedStyle(c).display + ' ' + Math.round(cr.left) + '-' + Math.round(cr.right) : 'noC') + ' it' + (r ? Math.round(r.left) + '/' + Math.round(r.width) : '-') + ' W' + innerWidth + ' ' + (m ? m.content : 'noM') + ' n' + document.querySelectorAll('meta[name=theme-color]').length; }, 5000); }
+  function updatePage() { playlist.classList.toggle('show', location.pathname === '/'); }
   updatePage();
   document.addEventListener('yt-navigate-finish', updatePage);
 
