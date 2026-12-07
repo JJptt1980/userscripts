@@ -113,7 +113,8 @@
   let tapTimer = 0, tapX = 0;
   document.addEventListener('click', e => {
     const p = player(), v = video();
-    if (!document.fullscreenElement || !p || !v || !p.contains(e.target) || e.target.closest('button')) return;
+    if (!document.fullscreenElement || !p || !v || !p.contains(e.target) || e.target.closest('button, .ytp-chrome-bottom')) return;
+    e.stopPropagation(); e.preventDefault();   // 不讓 YouTube 自己再切一次播放／暫停
     const rect = p.getBoundingClientRect(), x = e.clientX - rect.left;
     if (e.detail > 1) {
       clearTimeout(tapTimer); tapTimer = 0;
@@ -126,6 +127,17 @@
       if (x >= rect.width / 3 && x <= rect.width * 2 / 3) v.paused ? v.play() : v.pause();
       tapTimer = 0;
     }, 280);
+  }, true);
+
+  // 全螢幕時擋掉 YouTube 的雙擊（原本會退出全螢幕）
+  document.addEventListener('dblclick', e => {
+    const p = player();
+    if (document.fullscreenElement && p && p.contains(e.target)) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+
+  // 使用者在 YouTube 選單改倍速時記下來（廣告中的 16 倍不記）
+  document.addEventListener('ratechange', e => {
+    if (e.target === video() && !adState && !(player() && player().classList.contains('ad-showing'))) localStorage.setItem(RATE_KEY, String(e.target.playbackRate));
   }, true);
 
   // 切到背景時暫停，避免平板繼續消耗效能。
