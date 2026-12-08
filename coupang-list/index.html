@@ -14,8 +14,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 h1{font-size:28px;margin:8px 0 0;font-weight:700}
 .hr{display:flex;align-items:center;gap:16px}
 #sum{color:var(--sub);font-size:15px}
-#clr{min-height:44px;padding:0 8px;border:0;background:none;color:var(--red);font:inherit;font-size:15px}
-#info{color:var(--sub);font-size:13px;margin:0 0 16px;min-height:44px;display:flex;align-items:center;gap:8px}
+#clr{min-height:44px;padding:0 8px;border:0;background:none;color:var(--sub);font:inherit;font-size:15px}
+#clr[hidden]{display:none}
+#info{color:var(--sub);font-size:15px;margin:0 0 16px;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 #info.bad{color:var(--red)}
 #info button,.btn{min-height:44px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:15px;padding:0 16px}
 h2{font-size:15px;color:var(--sub);margin:24px 0 8px;font-weight:600}
@@ -24,9 +25,18 @@ details.box summary{min-height:48px;display:flex;align-items:center;gap:8px;list
 details.box summary::-webkit-details-marker{display:none}
 details.box summary::after{content:"›";margin-left:auto;color:var(--sub);transition:transform .25s}
 details.box[open] summary::after{transform:rotate(90deg)}
-details.box .rows{padding:0 0 16px;display:grid;gap:4px;color:var(--sub);font-size:14px}
-.qr{display:flex;align-items:center;gap:8px;color:var(--fg);font-size:15px}.qr span{flex:1;min-width:0;overflow-wrap:anywhere}
-#line .r{color:var(--red)} .dot{width:10px;height:10px;border-radius:50%;background:var(--grn);flex:none} .dot.bad{background:var(--red)} #line .fix{color:var(--fg);font-size:13px;margin-left:24px}
+details.box .rows{padding:0 0 16px;display:grid;gap:8px;color:var(--sub);font-size:15px}
+details#q[open] summary{position:sticky;top:0;background:var(--card);z-index:2}
+summary.ld{color:var(--sub)} summary.ld::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--sub);animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+#qf{width:100%;min-height:44px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:15px;padding:0 12px}
+.qr{position:relative;overflow:hidden;border-bottom:1px solid var(--line);min-height:48px;color:var(--fg);font-size:15px}
+.qr span{display:flex;align-items:center;min-height:48px;background:var(--card);position:relative;z-index:1;transition:transform .25s;overflow-wrap:anywhere}
+.qr.sw span{transform:translateX(-88px)}
+.qr button{position:absolute;right:0;top:0;bottom:0;width:80px;border:0;background:var(--red);color:#fff;font:inherit;font-size:15px;border-radius:0}
+.qhint{font-size:15px;color:var(--sub)}
+#line .r{color:var(--red)} .dot{width:10px;height:10px;border-radius:50%;background:var(--grn);flex:none} .dot.bad{background:var(--red)} #line .fix{color:var(--fg);font-size:15px;margin-left:24px}
+#top{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));min-width:44px;min-height:44px;border:0;border-radius:22px;background:rgba(127,127,127,.25);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:var(--fg);font:inherit;font-size:15px;padding:0 16px;display:none}
 #dev{display:grid;gap:8px;margin-bottom:8px}
 .d{background:var(--card);border-radius:12px;padding:0 16px;min-height:48px;display:flex;align-items:center;gap:8px;font-size:15px}
 .d b{font-weight:600}.d .w{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d .s{color:var(--sub);font-size:13px;white-space:nowrap}
@@ -54,11 +64,12 @@ button.x{flex:none;min-width:64px;min-height:44px;border:0;border-radius:10px;ba
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body>
 <div id="ptr">放開重新整理</div>
-<header><h1>酷澎清單</h1><div class="hr"><span id="sum"></span><button id="clr">全部清掉</button></div></header>
-<div id="info"></div>
-<details id="line" class="box"><summary id="lsum">通知線路　讀取中…</summary><div class="rows" id="lrows"></div></details>
+<header><h1>酷澎清單</h1><span id="sum"></span></header>
+<div id="info"><span id="itxt"></span><button id="clr" hidden>全部清掉</button></div>
+<details id="line" class="box"><summary id="lsum" class="ld">通知線路　正在檢查…</summary><div class="rows" id="lrows"></div></details>
 <div id="dev"></div>
-<details id="q" class="box"><summary id="qsum">排隊的字　讀取中…</summary><div class="rows" id="qrows"></div></details>
+<details id="q" class="box"><summary id="qsum" class="ld">排隊等搜尋的字　正在讀取…</summary><div class="rows"><div class="qhint">字是 Mac 自動排的；往左滑可刪除</div><input id="qf" type="search" placeholder="搜尋排隊的字"><div id="qrows"></div><button class="btn" id="qmore" hidden></button><button class="btn" id="qclose">收起</button></div></details>
+<button id="top">↑ 回到頂部</button>
 <main id="list"></main>
 <div id="toast"><span id="tmsg"></span><span><button id="undo">復原</button><button id="cno">取消</button><button id="cyes" class="danger">清掉</button></span></div>
 <script>
@@ -81,13 +92,15 @@ const dayLabel = t => { const d = new Date(t * 1000), n = new Date(); const diff
 function render() {
   if (!T) { $('list').innerHTML = '<p class="empty">請用 Mac 傳給你的連結打開一次（網址最後面有 #t=…），之後就會記住。</p>'; return; }
   const items = (snap ? snap.items : []).filter(x => !removed[x.k] && !(pending && pending.k === x.k));
-  $('sum').textContent = items.length + ' 樣';
+  $('sum').textContent = items.length ? items.length + ' 樣' : '';
+  $('clr').hidden = !items.length;   // 評審：沒東西時不顯示「全部清掉」，有東西時是淡色、按了要再確認
   if (snap) {
     const age = Math.round((Date.now() - snap.ts * 1000) / 60000);
     $('info').className = failed ? 'bad' : age > 15 ? 'old' : '';
-    $('info').innerHTML = (failed ? '資料來源暫時連不上，目前是 ' + hm(snap.ts * 1000) + ' 的資料' : age > 15 ? age + ' 分鐘前的資料' : '更新於 ' + (age < 1 ? '剛剛' : age + ' 分鐘前')) +
-      (failed || age > 15 ? '<button onclick="load(true)">重新整理</button>' : '');
-  } else $('info').textContent = failed ? '資料來源暫時連不上，還沒有任何資料' : '';
+    // 評審：只留一個「重新整理」（清單是空的時候用下面空白畫面那個；平常往下拉也能更新）
+    $('itxt').innerHTML = (failed ? '連不上，目前是 ' + hm(snap.ts * 1000) + ' 的資料' : age > 15 ? age + ' 分鐘前的資料' : '更新於 ' + (age < 1 ? '剛剛' : age + ' 分鐘前')) +
+      ((failed || age > 15) && items.length ? ' <button onclick="load(true)">重新整理</button>' : '');
+  } else $('itxt').textContent = failed ? '資料來源暫時連不上，還沒有任何資料' : '';
   let html = '', last = '';
   items.forEach(x => {
     const lab = dayLabel(x.t); if (lab !== last) { html += '<h2>' + lab + '</h2>'; last = lab; }
@@ -99,7 +112,7 @@ function render() {
       '<div class="m">' + esc(whoName(x.who)) + '・' + hm(x.t * 1000) + '・搜「' + esc(x.kw) + '」</div>' + sc + '</div></a>' +
       '<button class="x" data-k="' + esc(x.k) + '">略過</button></div>';
   });
-  $('list').innerHTML = html || (snap ? '<div class="empty"><div>還沒找到三折以下的商品<br>手機正在搜尋，找到會出現在這裡</div><button class="btn" onclick="load(true)">重新整理</button></div>'
+  $('list').innerHTML = html || (snap ? '<div class="empty"><div>還沒找到三折以下的商品</div><button class="btn" onclick="load(true)">重新整理</button></div>'
     : failed ? '' : '<div class="sk"></div><div class="sk"></div><div class="sk"></div>');
 }
 async function fetchHost(h) {
@@ -151,9 +164,27 @@ const takeQ = (time, q) => { if (typeof q === 'string' && (!kwq || time > kwq.ti
 function renderQ() {
   if (!T) return;
   const ks = kwq ? kwq.q.split('\n').map(s => s.trim()).filter(k => k && !(qpend && qpend.k === k)) : [];
-  $('qsum').textContent = kwq ? '排隊的字　' + ks.length + ' 個' : '排隊的字　讀取中…';
-  $('qrows').innerHTML = ks.map(k => '<div class="qr"><span>' + esc(k) + '</span><button class="x" data-q="' + esc(k) + '">刪除</button></div>').join('');
+  $('qsum').textContent = kwq ? '排隊等搜尋的字　' + ks.length + ' 個' : '排隊等搜尋的字　正在讀取…';
+  $('qsum').className = kwq ? '' : 'ld';
+  // 評審：116 個太長 → 可搜尋；平常只列前 20 個，按「顯示全部」才展開；刪除往左滑才出現
+  const f = $('qf').value.trim().toLowerCase(), hit = f ? ks.filter(k => k.toLowerCase().includes(f)) : ks;
+  const show = f || qall ? hit : hit.slice(0, 20);
+  $('qrows').innerHTML = show.map(k => '<div class="qr"><span>' + esc(k) + '</span><button data-q="' + esc(k) + '">刪除</button></div>').join('') || (f ? '<div class="qhint">沒有符合的字</div>' : '');
+  $('qmore').hidden = show.length >= hit.length; $('qmore').textContent = '顯示全部 ' + hit.length + ' 個';
 }
+let qall = false, sx = -1, srow = null;
+$('qf').addEventListener('input', renderQ);
+$('qmore').onclick = () => { qall = true; renderQ(); };
+$('qclose').onclick = () => { $('q').open = false; qall = false; $('qf').value = ''; renderQ(); $('q').scrollIntoView({ block: 'nearest' }); };
+$('qrows').addEventListener('touchstart', e => { srow = e.target.closest('.qr'); sx = srow ? e.touches[0].clientX : -1; }, { passive: true });
+$('qrows').addEventListener('touchend', e => {
+  if (sx < 0 || !srow) return; const d = e.changedTouches[0].clientX - sx;
+  if (d < -40) { document.querySelectorAll('.qr.sw').forEach(r => r !== srow && r.classList.remove('sw')); srow.classList.add('sw'); }
+  else if (d > 40) srow.classList.remove('sw'); sx = -1;
+});
+$('lsum').addEventListener('click', e => { if ($('lsum').className === 'ld') { e.preventDefault(); toast('還在檢查通知線路，等幾秒', false); } });
+addEventListener('scroll', () => { $('top').style.display = scrollY > innerHeight ? 'block' : 'none'; }, { passive: true });
+$('top').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
 async function qflush() {
   if (!qpend) return; const p = qpend; qpend = null; clearTimeout(p.timer);
   const next = kwq.q.split('\n').filter(l => l.trim() !== p.k).join('\n');
@@ -163,7 +194,8 @@ async function qflush() {
   renderQ();
 }
 $('qrows').addEventListener('click', e => {
-  const b = e.target.closest('button[data-q]'); if (!b) return;
+  const b = e.target.closest('button[data-q]');
+  if (!b) { const r = e.target.closest('.qr'); if (r) r.classList.toggle('sw'); return; }   // 沒有觸控（電腦）時點一下也能叫出刪除
   qflush(); flush();
   qpend = { k: b.dataset.q, timer: setTimeout(() => { qflush(); $('toast').style.display = 'none'; }, 4000) };
   renderQ(); toast('已刪除「' + b.dataset.q.slice(0, 14) + '」', true);
@@ -172,7 +204,8 @@ $('qrows').addEventListener('click', e => {
 function renderLine() {
   if (!T) return;
   const h = health, now = Date.now() / 1000;
-  if (!h) { $('lsum').textContent = '通知線路　讀取中…'; return; }
+  if (!h) { $('lsum').textContent = '通知線路　正在檢查…'; $('lsum').className = 'ld'; return; }
+  $('lsum').className = '';
   const bad = [], row = (ok, txt, fix) => { if (!ok) bad.push(txt); return '<div' + (ok ? '' : ' class="r"') + '>' + (ok ? '✓ ' : '⚠️ ') + txt + '</div>' + (!ok && fix ? '<div class="fix">→ ' + fix + '</div>' : ''); };
   let html = '';
   html += row(now - h.ts < 900, now - h.ts < 900 ? 'Mac 發送程式：在跑' : 'Mac 發送程式：' + ago(h.ts) + '起沒回報', 'Mac 可能睡著或關機，打開 Mac 就會恢復');
@@ -188,7 +221,7 @@ function renderLine() {
   if (bad.length) $('line').open = true;
 }
 async function load(manual) {
-  if (manual) { $('info').textContent = '更新中…'; }
+  if (manual) { $('itxt').textContent = '更新中…'; }
   loadDev();
   if (!T) { render(); return; }
   const got = (await Promise.all(HOSTS.map(h => fetchHost(h).catch(() => undefined))));
