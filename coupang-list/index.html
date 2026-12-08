@@ -19,12 +19,13 @@ h1{font-size:28px;margin:8px 0 0;font-weight:700}
 #info.bad{color:var(--red)}
 #info button,.btn{min-height:44px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:15px;padding:0 16px}
 h2{font-size:15px;color:var(--sub);margin:24px 0 8px;font-weight:600}
-details#line{background:var(--card);border-radius:12px;padding:0 16px;font-size:15px;margin-bottom:8px}
-details#line summary{min-height:48px;display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;font-weight:600}
-details#line summary::-webkit-details-marker{display:none}
-details#line summary::after{content:"›";margin-left:auto;color:var(--sub);transition:transform .25s}
-details#line[open] summary::after{transform:rotate(90deg)}
-#line .rows{padding:0 0 16px;display:grid;gap:4px;color:var(--sub);font-size:14px}
+details.box{background:var(--card);border-radius:12px;padding:0 16px;font-size:15px;margin-bottom:8px}
+details.box summary{min-height:48px;display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;font-weight:600}
+details.box summary::-webkit-details-marker{display:none}
+details.box summary::after{content:"›";margin-left:auto;color:var(--sub);transition:transform .25s}
+details.box[open] summary::after{transform:rotate(90deg)}
+details.box .rows{padding:0 0 16px;display:grid;gap:4px;color:var(--sub);font-size:14px}
+.qr{display:flex;align-items:center;gap:8px;color:var(--fg);font-size:15px}.qr span{flex:1;min-width:0;overflow-wrap:anywhere}
 #line .r{color:var(--red)} .dot{width:10px;height:10px;border-radius:50%;background:var(--grn);flex:none} .dot.bad{background:var(--red)} #line .fix{color:var(--fg);font-size:13px;margin-left:24px}
 #dev{display:grid;gap:8px;margin-bottom:8px}
 .d{background:var(--card);border-radius:12px;padding:0 16px;min-height:48px;display:flex;align-items:center;gap:8px;font-size:15px}
@@ -55,8 +56,9 @@ button.x{flex:none;min-width:64px;min-height:44px;border:0;border-radius:10px;ba
 <div id="ptr">放開重新整理</div>
 <header><h1>酷澎清單</h1><div class="hr"><span id="sum"></span><button id="clr">全部清掉</button></div></header>
 <div id="info"></div>
-<details id="line"><summary id="lsum">通知線路　讀取中…</summary><div class="rows" id="lrows"></div></details>
+<details id="line" class="box"><summary id="lsum">通知線路　讀取中…</summary><div class="rows" id="lrows"></div></details>
 <div id="dev"></div>
+<details id="q" class="box"><summary id="qsum">排隊的字　讀取中…</summary><div class="rows" id="qrows"></div></details>
 <main id="list"></main>
 <div id="toast"><span id="tmsg"></span><span><button id="undo">復原</button><button id="cno">取消</button><button id="cyes" class="danger">清掉</button></span></div>
 <script>
@@ -105,7 +107,7 @@ async function fetchHost(h) {
   if (!r.ok) throw new Error(r.status);
   const by = {};
   (await r.text()).split('\n').filter(Boolean).forEach(line => {
-    try { const m = JSON.parse(line); if (m.event !== 'message') return; const e = JSON.parse(m.message); if (e.t === 'health') { if (!health || e.ts > health.ts) health = e; return; } if (e.t !== 'snap') return;
+    try { const m = JSON.parse(line); if (m.event !== 'message') return; const e = JSON.parse(m.message); if (e.t === 'kwq') { takeQ(e.ts, e.q); return; } if (e.t === 'health') { if (!health || e.ts > health.ts) health = e; return; } if (e.t !== 'snap') return;
       (by[e.ts] = by[e.ts] || { c: e.c, parts: {} }).parts[e.i] = e.x; } catch (e) {}
   });
   const ts = Object.keys(by).map(Number).sort((a, b) => b - a).find(t => Object.keys(by[t].parts).length === by[t].c);
@@ -122,6 +124,7 @@ async function loadDev() {
     try {
       (await (await fetch(h + '/' + T + '/json?poll=1&since=3h', { cache: 'no-store' })).text()).split('\n').forEach(line => {
         try { const m = JSON.parse(line), e = JSON.parse(m.message);
+          if (e.t === 'kw') takeQ(m.time, e.kw);
           if (e.t !== 'hb' || !String(e.d || '').startsWith('phone')) return;
           if (!last[e.d] || last[e.d].time < m.time) last[e.d] = { time: m.time, e }; } catch (err) {}
       });
@@ -140,7 +143,31 @@ async function loadDev() {
     const cls = stale ? ' bad' : /被擋/.test(e.state || '') ? ' org' : '';
     return '<div class="d' + cls + '"><b>' + esc(name) + '</b><span class="w">' + what + '</span><span class="s">' + (stale ? '' : (min < 1 ? '剛剛' : min + ' 分前')) + (upd ? '・' + upd : '') + '</span></div>';
   }).join('');
+  renderQ();
 }
+// 12-08 使用者：要能刪排隊的字。Mac 跟清單一起貼 {t:kwq}；手機改排隊會送 {t:kw}；取最新那份
+let kwq = ST.get('cpl_kwq', null), qpend = null;
+const takeQ = (time, q) => { if (typeof q === 'string' && (!kwq || time > kwq.time)) { kwq = { time, q }; ST.set('cpl_kwq', kwq); } };
+function renderQ() {
+  if (!T) return;
+  const ks = kwq ? kwq.q.split('\n').map(s => s.trim()).filter(k => k && !(qpend && qpend.k === k)) : [];
+  $('qsum').textContent = kwq ? '排隊的字　' + ks.length + ' 個' : '排隊的字　讀取中…';
+  $('qrows').innerHTML = ks.map(k => '<div class="qr"><span>' + esc(k) + '</span><button class="x" data-q="' + esc(k) + '">刪除</button></div>').join('');
+}
+async function qflush() {
+  if (!qpend) return; const p = qpend; qpend = null; clearTimeout(p.timer);
+  const next = kwq.q.split('\n').filter(l => l.trim() !== p.k).join('\n');
+  const body = JSON.stringify({ t: 'kw', kw: next, d: DEV, id: DEV + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
+  const res = await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).then(r => r.ok).catch(() => false)));
+  if (res.some(Boolean)) takeQ(Date.now() / 1000, next); else toast('沒刪成功，網路不通，等一下再試', false);
+  renderQ();
+}
+$('qrows').addEventListener('click', e => {
+  const b = e.target.closest('button[data-q]'); if (!b) return;
+  qflush(); flush();
+  qpend = { k: b.dataset.q, timer: setTimeout(() => { qflush(); $('toast').style.display = 'none'; }, 4000) };
+  renderQ(); toast('已刪除「' + b.dataset.q.slice(0, 14) + '」', true);
+});
 // 12-06 使用者：要隨時確認「手機 → Mac → Telegram → LINE」這條線通不通。Mac 發送者每 5 分鐘貼一次各段最後成功的時間
 function renderLine() {
   if (!T) return;
@@ -174,7 +201,7 @@ async function load(manual) {
     Object.keys(removed).forEach(k => { if (!keys.has(k) || now - removed[k] > 864e5) delete removed[k]; });
     ST.set('cpl_removed', removed);
   }
-  render(); renderLine();
+  render(); renderLine(); renderQ();
 }
 async function sendGone(x) {
   removed[x.k] = Date.now(); ST.set('cpl_removed', removed);
@@ -191,7 +218,7 @@ function toast(msg, undo) {
 const flush = () => { if (!pending) return; const p = pending; pending = null; clearTimeout(p.timer); sendGone(p.x); };
 $('list').addEventListener('click', e => {
   const b = e.target.closest('button.x'); if (!b) return;
-  flush();
+  flush(); qflush();
   const x = (snap ? snap.items : []).find(i => i.k === b.dataset.k); if (!x) return;
   b.closest('.c').classList.add('gone');
   pending = { x, k: x.k, timer: setTimeout(() => { flush(); $('toast').style.display = 'none'; }, 4000) };
@@ -225,9 +252,9 @@ async function clearAll(items) {
   if (!ok) { items.forEach(x => { delete removed[x.k]; }); ST.set('cpl_removed', removed); render(); toast('沒清成功，網路不通，等一下再試', false); }
   else toast('已清掉 ' + items.length + ' 樣', false);
 }
-$('undo').onclick = () => { if (pending) { clearTimeout(pending.timer); pending = null; render(); } $('toast').style.display = 'none'; };
-addEventListener('pagehide', flush);
-document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else load(); });
+$('undo').onclick = () => { if (pending) { clearTimeout(pending.timer); pending = null; render(); } if (qpend) { clearTimeout(qpend.timer); qpend = null; renderQ(); } $('toast').style.display = 'none'; };
+addEventListener('pagehide', () => { flush(); qflush(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); qflush(); } else load(); });
 // 網址 # 後面的頻道名字要留著：iPhone「加入主畫面」會用目前網址，主畫面 App 的儲存空間跟 Safari 分開
 let py = -1;
 addEventListener('touchstart', e => { py = scrollY <= 0 ? e.touches[0].clientY : -1; }, { passive: true });
