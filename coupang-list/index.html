@@ -29,11 +29,14 @@ details.box .rows{padding:0 0 16px;display:grid;gap:8px;color:var(--sub);font-si
 details#q[open] summary{position:sticky;top:0;background:var(--card);z-index:2}
 summary.ld{color:var(--sub)} summary.ld::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--sub);animation:sp .8s linear infinite;flex:none}
 @keyframes sp{to{transform:rotate(360deg)}}
-#qf{width:100%;min-height:44px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:15px;padding:0 12px}
+#qf,#qn{width:100%;min-height:44px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:15px;padding:0 12px}
 .qr{position:relative;overflow:hidden;border-bottom:1px solid var(--line);min-height:48px;color:var(--fg);font-size:15px}
-.qr span{display:flex;align-items:center;min-height:48px;background:var(--card);position:relative;z-index:1;transition:transform .25s;overflow-wrap:anywhere}
-.qr.sw span{transform:translateX(-88px)}
-.qr button{position:absolute;right:0;top:0;bottom:0;width:80px;border:0;background:var(--red);color:#fff;font:inherit;font-size:15px;border-radius:0}
+.qr span{display:flex;align-items:center;min-height:48px;overflow-wrap:anywhere;transition:padding .2s}
+.qr.sw span{padding-right:88px}
+/* 12-08 使用者：字留在原位，只讓刪除鈕出現 */
+.qr button{position:absolute;right:0;top:6px;bottom:6px;width:80px;border:0;border-radius:10px;background:var(--red);color:#fff;font:inherit;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
+.qr.sw button{opacity:1;pointer-events:auto}
+.qa{display:flex;gap:8px}.qa input{flex:1;min-width:0}
 .qhint{font-size:15px;color:var(--sub)}
 #line .r{color:var(--red)} .dot{width:10px;height:10px;border-radius:50%;background:var(--grn);flex:none} .dot.bad{background:var(--red)} #line .fix{color:var(--fg);font-size:15px;margin-left:24px}
 #top{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));min-width:44px;min-height:44px;border:0;border-radius:22px;background:rgba(127,127,127,.25);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:var(--fg);font:inherit;font-size:15px;padding:0 16px;display:none}
@@ -68,7 +71,7 @@ button.x{flex:none;min-width:64px;min-height:44px;border:0;border-radius:10px;ba
 <div id="info"><span id="itxt"></span><button id="clr" hidden>全部清掉</button></div>
 <details id="line" class="box"><summary id="lsum" class="ld">通知線路　正在檢查…</summary><div class="rows" id="lrows"></div></details>
 <div id="dev"></div>
-<details id="q" class="box"><summary id="qsum" class="ld">排隊等搜尋的字　正在讀取…</summary><div class="rows"><div class="qhint">字是 Mac 自動排的；往左滑可刪除</div><input id="qf" type="search" placeholder="搜尋排隊的字"><div id="qrows"></div><button class="btn" id="qmore" hidden></button><button class="btn" id="qclose">收起</button></div></details>
+<details id="q" class="box"><summary id="qsum" class="ld">排隊等搜尋的字　正在讀取…</summary><div class="rows"><div class="qhint">點一下或往左滑可刪除；新增的字排在最前面</div><div class="qa"><input id="qn" class="qin" placeholder="新增要搜的字（可用逗號一次加多個）"><button class="btn" id="qadd">新增</button></div><input id="qf" class="qin" type="search" placeholder="找排隊的字"><div id="qrows"></div><button class="btn" id="qmore" hidden></button><button class="btn" id="qclose">收起</button></div></details>
 <button id="top">↑ 回到頂部</button>
 <main id="list"></main>
 <div id="toast"><span id="tmsg"></span><span><button id="undo">復原</button><button id="cno">取消</button><button id="cyes" class="danger">清掉</button></span></div>
@@ -185,6 +188,22 @@ $('qrows').addEventListener('touchend', e => {
 $('lsum').addEventListener('click', e => { if ($('lsum').className === 'ld') { e.preventDefault(); toast('還在檢查通知線路，等幾秒', false); } });
 addEventListener('scroll', () => { $('top').style.display = scrollY > innerHeight ? 'block' : 'none'; }, { passive: true });
 $('top').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
+// 12-08 使用者：要能直接新增要搜的字。排在最前面，已經有的不重複；跟刪除一樣送整份 {t:kw} 給手機和 Mac
+async function qadd() {
+  if (!kwq) { toast('排隊的字還沒讀到，等一下再加', false); return; }
+  qflush();
+  const have = kwq.q.split('\n').map(s => s.trim()).filter(Boolean), low = new Set(have.map(s => s.toLowerCase()));
+  const add = [...new Set($('qn').value.split(/[,，、\n]/).map(s => s.trim()).filter(s => s && !low.has(s.toLowerCase())))];
+  if (!add.length) { toast($('qn').value.trim() ? '這些字已經在排隊了' : '先打要搜的字', false); return; }
+  const next = add.concat(have).join('\n');
+  const body = JSON.stringify({ t: 'kw', kw: next, d: DEV, id: DEV + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
+  const res = await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).then(r => r.ok).catch(() => false)));
+  if (res.some(Boolean)) { takeQ(Date.now() / 1000, next); $('qn').value = ''; toast('已新增 ' + add.length + ' 個：' + add.join('、').slice(0, 20), false); }
+  else toast('沒加成功，網路不通，等一下再試', false);
+  renderQ();
+}
+$('qadd').onclick = qadd;
+$('qn').addEventListener('keydown', e => { if (e.key === 'Enter') qadd(); });
 async function qflush() {
   if (!qpend) return; const p = qpend; qpend = null; clearTimeout(p.timer);
   const next = kwq.q.split('\n').filter(l => l.trim() !== p.k).join('\n');
