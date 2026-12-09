@@ -3,6 +3,7 @@
 // @namespace    jjptt.youtube-lite
 // @author       JJptt1980
 // @version      1.5.1
+// @description  給效能很差的舊平板看 YouTube：首頁一排 5 部、點影片直接（假）全螢幕、左右點兩下 ±10 秒、中間點一下暫停、廣告靜音快轉、記住倍速、切走自動暫停；控制列和推薦欄只在需要時才抓，盡量不拖慢平板
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @grant        none
