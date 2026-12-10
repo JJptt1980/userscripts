@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.3
+// @version      1.39.4
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -250,7 +250,8 @@
   const log = m => { const l = ls.get('cp30log', []); l.push([Date.now(), m]); if (l.length > 200) l.splice(0, l.length - 200); ls.set('cp30log', l); };
   const queue = () => { try { return JSON.parse(sessionStorage.getItem('cp30queue') || '[]'); } catch (e) { return []; } };
   const setQueue = l => ss.set('cp30queue', l.length ? JSON.stringify(l) : null);
-  const loadList = () => ls.get('cp30list', []);
+  // 1.39.4：12-11 LINE 群連結（沒有價格）也從同步頻道送來，畫清單時 x.p.toLocaleString 出錯 → 清單打不開。沒價格的不收、已收的濾掉
+  const loadList = () => ls.get('cp30list', []).filter(x => x && x.p > 0 && x.o > 0);
   const saveList = l => ls.set('cp30list', l);
   // 清掉過的商品記在 cp30gone（商品編號 → 當時價格）：之後再搜到、價格沒更低就不再列進清單
   const loadGone = () => ls.get('cp30gone', {});
@@ -387,6 +388,7 @@
     if (ev.t === 'add') {
       const at = new Set(l.map(y => key(y.url))); let add = 0;
       ev.x.forEach(x => {
+        if (!(x && x.p > 0 && x.o > 0 && x.url)) return;   // 1.39.4：LINE 群分享的連結沒有價格，只給清單 App，不進手機清單
         const k = key(x.url);
         if (ev.force) delete g[k];
         else if (k in g && x.p >= g[k]) return;
