@@ -9,10 +9,13 @@
 @media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#f5f5f7;--sub:#a1a1a6;--red:#ff453a;--org:#ff9f0a;--grn:#30d158;--line:#38383a;--blue:#0a84ff}}
 *{box-sizing:border-box}
 html{background:var(--bg)}
-body{margin:0 auto;max-width:600px;padding:calc(8px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);font:16px/1.4 JJ,-apple-system,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
+body{margin:0 auto;max-width:600px;padding:2px 16px calc(96px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);font:16px/1.4 JJ,-apple-system,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
 header{display:flex;align-items:center;justify-content:space-between;gap:8px}
-h1{font-size:22px;margin:0;font-weight:700;line-height:1.2}
-.hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}.hd header{gap:8px}
+h1{font-size:20px;margin:0;font-weight:700;line-height:1.2}
+.hd{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+/* 12-10 使用者：上面縮到四分之一畫面 → 通知線路和排隊的字並排；展開的那個佔整排 */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:4px}.two details.box{margin:0;min-width:0}.two details[open]{grid-column:1/-1}
+.two summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hd header{gap:8px}
 .hr{display:flex;align-items:center;gap:16px}
 #sum{color:var(--sub);font-size:13px}
 #clr{min-height:36px;padding:0 4px;border:0;background:none;color:var(--sub);font:inherit;font-size:13px;white-space:nowrap}
@@ -71,9 +74,10 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}#list
 <div id="ptr">放開重新整理</div>
 <div class="hd"><header><h1>酷澎清單</h1><span id="sum"></span></header>
 <div id="info"><span id="itxt"></span><button id="clr" hidden>全部清掉</button></div></div>
-<details id="line" class="box"><summary id="lsum" class="ld">通知線路　正在檢查…</summary><div class="rows" id="lrows"></div></details>
+<div class="two"><details id="line" class="box"><summary id="lsum" class="ld">通知線路 檢查中…</summary><div class="rows" id="lrows"></div></details>
+<details id="q" class="box"><summary id="qsum" class="ld">排隊的字 讀取中…</summary><div class="rows"><div class="qhint">點一下或往左滑可刪除；新增的字排在最前面</div><div class="qa"><input id="qn" class="qin" placeholder="新增要搜的字（可用逗號一次加多個）"><button class="btn" id="qadd">新增</button></div><input id="qf" class="qin" type="search" placeholder="找排隊的字"><div id="qrows"></div><button class="btn" id="qmore" hidden></button><button class="btn" id="qclose">收起</button></div></details>
+</div>
 <div id="dev"></div>
-<details id="q" class="box"><summary id="qsum" class="ld">排隊等搜尋的字　正在讀取…</summary><div class="rows"><div class="qhint">點一下或往左滑可刪除；新增的字排在最前面</div><div class="qa"><input id="qn" class="qin" placeholder="新增要搜的字（可用逗號一次加多個）"><button class="btn" id="qadd">新增</button></div><input id="qf" class="qin" type="search" placeholder="找排隊的字"><div id="qrows"></div><button class="btn" id="qmore" hidden></button><button class="btn" id="qclose">收起</button></div></details>
 <button id="top">↑ 回到頂部</button>
 <main id="list"></main>
 <div id="toast"><span id="tmsg"></span><span><button id="undo">復原</button><button id="cno">取消</button><button id="cyes" class="danger">清掉</button></span></div>
@@ -169,7 +173,7 @@ const takeQ = (time, q) => { if (typeof q === 'string' && (!kwq || time > kwq.ti
 function renderQ() {
   if (!T) return;
   const ks = kwq ? kwq.q.split('\n').map(s => s.trim()).filter(k => k && !(qpend && qpend.k === k)) : [];
-  $('qsum').textContent = kwq ? '排隊等搜尋的字　' + ks.length + ' 個' : '排隊等搜尋的字　正在讀取…';
+  $('qsum').textContent = kwq ? '排隊的字 ' + ks.length + ' 個' : '排隊的字 讀取中…';
   $('qsum').className = kwq ? '' : 'ld';
   // 評審：116 個太長 → 可搜尋；平常只列前 20 個，按「顯示全部」才展開；刪除往左滑才出現
   const f = $('qf').value.trim().toLowerCase(), hit = f ? ks.filter(k => k.toLowerCase().includes(f)) : ks;
@@ -225,7 +229,7 @@ $('qrows').addEventListener('click', e => {
 function renderLine() {
   if (!T) return;
   const h = health, now = Date.now() / 1000;
-  if (!h) { $('lsum').textContent = '通知線路　正在檢查…'; $('lsum').className = 'ld'; return; }
+  if (!h) { $('lsum').textContent = '通知線路 檢查中…'; $('lsum').className = 'ld'; return; }
   $('lsum').className = '';
   const bad = [], row = (ok, txt, fix) => { if (!ok) bad.push(txt); return '<div' + (ok ? '' : ' class="r"') + '>' + (ok ? '✓ ' : '⚠️ ') + txt + '</div>' + (!ok && fix ? '<div class="fix">→ ' + fix + '</div>' : ''); };
   let html = '';
