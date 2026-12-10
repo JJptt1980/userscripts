@@ -63,6 +63,14 @@ button.x{flex:none;min-width:64px;min-height:44px;border:0;border-radius:10px;ba
 #toast{position:fixed;left:16px;right:16px;max-width:568px;margin:0 auto;bottom:calc(16px + env(safe-area-inset-bottom));background:rgba(29,29,31,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;border-radius:12px;padding:8px 8px 8px 16px;display:none;align-items:center;justify-content:space-between;gap:8px;font-size:15px}
 #toast button{border:0;background:none;color:#0a84ff;font:inherit;font-weight:600;min-height:44px;padding:0 8px}
 #toast button.danger{color:#ff453a}
+#nuke{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:24px}
+#nuke[hidden]{display:none}
+#nuke .nb{display:grid;gap:24px;justify-items:center;text-align:center}
+#nmsg{font-size:17px;color:#f5f5f7;max-width:300px}
+#nyes{width:200px;height:200px;border-radius:50%;border:6px solid #ffd60a;background:radial-gradient(circle at 35% 30%,#ff6b5e,#d70015 60%,#8a000d);color:#fff;font:inherit;font-size:32px;font-weight:700;display:grid;place-content:center;gap:4px;box-shadow:0 0 0 6px #1c1c1e,0 12px 32px rgba(255,69,58,.5);transition:transform .15s}
+#nyes span{font-size:56px;line-height:1}
+#nyes:active{transform:scale(.94)}
+#nno{min-width:200px;min-height:64px;border:0;border-radius:16px;background:#3a3a3c;color:#f5f5f7;font:inherit;font-size:24px;font-weight:600}
 .empty{color:var(--sub);text-align:center;margin:0;display:grid;gap:16px;justify-items:center;align-content:center;font-size:15px;flex:1}
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}#list{flex:1;display:flex;flex-direction:column}
 .sk{background:var(--card);border-radius:12px;height:104px;margin-bottom:12px;position:relative;overflow:hidden}
@@ -80,6 +88,7 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}#list
 <div id="dev"></div>
 <button id="top">↑ 回到頂部</button>
 <main id="list"></main>
+<div id="nuke" hidden><div class="nb"><div id="nmsg"></div><button id="nyes"><span>☢️</span>清掉</button><button id="nno">取消</button></div></div>
 <div id="toast"><span id="tmsg"></span><span><button id="undo">復原</button><button id="cno">取消</button><button id="cyes" class="danger">清掉</button></span></div>
 <script>
 // 酷澎清單網頁 App：Mac 統一發送者把整份清單貼到 ntfy 頻道「<同步頻道>-list」，這頁讀最新一份；
@@ -101,7 +110,7 @@ const dayLabel = t => { const d = new Date(t * 1000), n = new Date(); const diff
 function render() {
   if (!T) { $('list').innerHTML = '<p class="empty">請用 Mac 傳給你的連結打開一次（網址最後面有 #t=…），之後就會記住。</p>'; return; }
   const items = (snap ? snap.items : []).filter(x => !removed[x.k] && !(pending && pending.k === x.k));
-  $('sum').textContent = items.length ? items.length + ' 樣' : '';
+  $('sum').textContent = '';   // 12-10 使用者：「N 樣」不用寫
   $('clr').hidden = !items.length;   // 評審：沒東西時不顯示「全部清掉」，有東西時是淡色、按了要再確認
   if (snap) {
     const age = Math.round((Date.now() - snap.ts * 1000) / 60000);
@@ -284,11 +293,13 @@ $('list').addEventListener('click', e => {
   toast('已略過：' + x.name.slice(0, 14), true);
 });
 // 12-06 使用者：要一鍵清除。按一次變紅「再按一次清掉 N 樣」，3 秒內再按才清；送 {t:clear} 到同步頻道（跟手機腳本的「清空」一樣，分段送），手機和 Mac 一起清
+// 12-10 使用者：改成畫面正中間兩個大按鈕，「清掉」是大大的紅色核彈按鈕，下面「取消」
 function confirmBar(msg, yes) {
-  $('tmsg').textContent = msg; $('undo').style.display = 'none'; $('cno').style.display = ''; $('cyes').style.display = '';
-  $('toast').style.display = 'flex'; clearTimeout(tt);
-  $('cno').onclick = () => { $('toast').style.display = 'none'; };
-  $('cyes').onclick = () => { $('toast').style.display = 'none'; yes(); };
+  $('nmsg').textContent = msg; $('nuke').hidden = false;
+  const close = () => { $('nuke').hidden = true; };
+  $('nno').onclick = close;
+  $('nuke').onclick = e => { if (e.target === $('nuke')) close(); };
+  $('nyes').onclick = () => { close(); yes(); };
 }
 $('clr').onclick = () => {
   const items = (snap ? snap.items : []).filter(x => !removed[x.k]);
