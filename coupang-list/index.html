@@ -124,9 +124,9 @@ function render() {
     const lab = dayLabel(x.t); if (lab !== last) { html += '<h2>' + lab + '</h2>'; last = lab; }
     const z = x.p && x.o ? (x.p / x.o * 10).toFixed(1) + ' 折' : '';
     const sc = x.score == null ? '' : '<span class="b ' + (x.score >= 4 ? 'hot' : x.score === 3 ? 'mid' : 'low') + '">轉賣 ' + x.score + ' 分' + (x.score >= 4 ? '・已傳 LINE' : '') + '</span>';
-    html += '<div class="c"><a href="https://www.tw.coupang.com/vp/products/' + encodeURIComponent(x.k) + '">' +
+    html += '<div class="c"><a href="' + (/^https?:/.test(x.k) ? esc(x.k) : 'https://www.tw.coupang.com/vp/products/' + encodeURIComponent(x.k)) + '">' +
       '<img src="' + esc(x.img) + '" loading="lazy" alt=""><div class="t"><div class="n">' + esc(x.name) + '</div>' +
-      '<div class="p"><b>' + z + '</b> $' + (x.p || 0).toLocaleString() + ' <s>$' + (x.o || 0).toLocaleString() + '</s></div>' +
+      (x.p ? '<div class="p"><b>' + z + '</b> $' + x.p.toLocaleString() + ' <s>$' + (x.o || 0).toLocaleString() + '</s></div>' : '<div class="p">LINE 群分享的連結</div>') +
       '<div class="m">' + esc(whoName(x.who)) + '・' + hm(x.t * 1000) + '・搜「' + esc(x.kw) + '」</div>' + sc + '</div></a>' +
       '<button class="x" data-k="' + esc(x.k) + '">略過</button></div>';
   });
