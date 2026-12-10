@@ -11,17 +11,18 @@
 html{background:var(--bg)}
 body{margin:0 auto;max-width:600px;padding:calc(8px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);font:16px/1.4 JJ,-apple-system,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
 header{display:flex;align-items:center;justify-content:space-between;gap:8px}
-h1{font-size:28px;margin:8px 0 0;font-weight:700}
+h1{font-size:22px;margin:0;font-weight:700;line-height:1.2}
+.hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}.hd header{gap:8px}
 .hr{display:flex;align-items:center;gap:16px}
-#sum{color:var(--sub);font-size:15px}
-#clr{min-height:44px;padding:0 8px;border:0;background:none;color:var(--sub);font:inherit;font-size:15px}
+#sum{color:var(--sub);font-size:13px}
+#clr{min-height:36px;padding:0 4px;border:0;background:none;color:var(--sub);font:inherit;font-size:13px;white-space:nowrap}
 #clr[hidden]{display:none}
-#info{color:var(--sub);font-size:15px;margin:0 0 16px;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#info{color:var(--sub);font-size:13px;margin:0;min-height:36px;flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px}
 #info.bad{color:var(--red)}
 #info button,.btn{min-height:44px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:15px;padding:0 16px}
 h2{font-size:15px;color:var(--sub);margin:24px 0 8px;font-weight:600}
-details.box{background:var(--card);border-radius:12px;padding:0 16px;font-size:15px;margin-bottom:8px}
-details.box summary{min-height:48px;display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;font-weight:600}
+details.box{background:var(--card);border-radius:10px;padding:0 12px;font-size:14px;margin-bottom:4px}
+details.box summary{min-height:34px;display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;font-weight:600}
 details.box summary::-webkit-details-marker{display:none}
 details.box summary::after{content:"›";margin-left:auto;color:var(--sub);transition:transform .25s}
 details.box[open] summary::after{transform:rotate(90deg)}
@@ -40,9 +41,9 @@ summary.ld{color:var(--sub)} summary.ld::before{content:"";width:16px;height:16p
 .qhint{font-size:15px;color:var(--sub)}
 #line .r{color:var(--red)} .dot{width:10px;height:10px;border-radius:50%;background:var(--grn);flex:none} .dot.bad{background:var(--red)} #line .fix{color:var(--fg);font-size:15px;margin-left:24px}
 #top{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));min-width:44px;min-height:44px;border:0;border-radius:22px;background:rgba(127,127,127,.25);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:var(--fg);font:inherit;font-size:15px;padding:0 16px;display:none}
-#dev{display:grid;gap:8px;margin-bottom:8px}
-.d{background:var(--card);border-radius:12px;padding:0 16px;min-height:48px;display:flex;align-items:center;gap:8px;font-size:15px}
-.d b{font-weight:600}.d .w{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d .s{color:var(--sub);font-size:13px;white-space:nowrap}
+#dev{display:grid;gap:4px;margin-bottom:4px}
+.d{background:var(--card);border-radius:10px;padding:0 12px;min-height:34px;display:flex;align-items:center;gap:8px;font-size:14px}
+.d b{font-weight:600}.d .w{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d .s{color:var(--sub);font-size:12px;white-space:nowrap}
 .d.org .w{color:var(--org)} .d.bad .w{color:var(--red)}
 .c{display:flex;gap:16px;align-items:center;background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px;transition:opacity .25s,transform .25s}
 .c.gone{opacity:0;transform:translateX(-40px)}
@@ -59,7 +60,8 @@ button.x{flex:none;min-width:64px;min-height:44px;border:0;border-radius:10px;ba
 #toast{position:fixed;left:16px;right:16px;max-width:568px;margin:0 auto;bottom:calc(16px + env(safe-area-inset-bottom));background:rgba(29,29,31,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;border-radius:12px;padding:8px 8px 8px 16px;display:none;align-items:center;justify-content:space-between;gap:8px;font-size:15px}
 #toast button{border:0;background:none;color:#0a84ff;font:inherit;font-weight:600;min-height:44px;padding:0 8px}
 #toast button.danger{color:#ff453a}
-.empty{color:var(--sub);text-align:center;margin-top:48px;display:grid;gap:16px;justify-items:center;font-size:15px}
+.empty{color:var(--sub);text-align:center;margin:0;display:grid;gap:16px;justify-items:center;align-content:center;font-size:15px;flex:1}
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}#list{flex:1;display:flex;flex-direction:column}
 .sk{background:var(--card);border-radius:12px;height:104px;margin-bottom:12px;position:relative;overflow:hidden}
 .sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(127,127,127,.12),transparent);animation:sh 1.2s infinite}
 @keyframes sh{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
@@ -67,8 +69,8 @@ button.x{flex:none;min-width:64px;min-height:44px;border:0;border-radius:10px;ba
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body>
 <div id="ptr">放開重新整理</div>
-<header><h1>酷澎清單</h1><span id="sum"></span></header>
-<div id="info"><span id="itxt"></span><button id="clr" hidden>全部清掉</button></div>
+<div class="hd"><header><h1>酷澎清單</h1><span id="sum"></span></header>
+<div id="info"><span id="itxt"></span><button id="clr" hidden>全部清掉</button></div></div>
 <details id="line" class="box"><summary id="lsum" class="ld">通知線路　正在檢查…</summary><div class="rows" id="lrows"></div></details>
 <div id="dev"></div>
 <details id="q" class="box"><summary id="qsum" class="ld">排隊等搜尋的字　正在讀取…</summary><div class="rows"><div class="qhint">點一下或往左滑可刪除；新增的字排在最前面</div><div class="qa"><input id="qn" class="qin" placeholder="新增要搜的字（可用逗號一次加多個）"><button class="btn" id="qadd">新增</button></div><input id="qf" class="qin" type="search" placeholder="找排隊的字"><div id="qrows"></div><button class="btn" id="qmore" hidden></button><button class="btn" id="qclose">收起</button></div></details>
