@@ -278,7 +278,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.3';
+  const VER = '1.39.4';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
