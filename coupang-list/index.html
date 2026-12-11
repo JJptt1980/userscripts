@@ -51,7 +51,7 @@ summary.ld{color:var(--sub)} summary.ld::before{content:"";width:16px;height:16p
 .c{display:flex;gap:16px;align-items:center;background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px;transition:opacity .25s,transform .25s}
 .c.gone{opacity:0;transform:translateX(-40px)}
 .c a{display:flex;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none}
-.c img{width:80px;height:80px;object-fit:cover;border-radius:8px;flex:none;background:var(--line)}
+.c .ni{width:80px;height:80px;border-radius:8px;flex:none;background:var(--line);display:grid;place-items:center}.c img{width:80px;height:80px;object-fit:cover;border-radius:8px;flex:none;background:var(--line)}
 .t{min-width:0;display:grid;gap:4px}
 .n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:16px;font-weight:600;line-height:1.3}
 .p{font-size:17px}.p b{color:var(--red);font-weight:700} .p s{color:var(--sub);font-size:13px;margin-left:4px}
@@ -125,7 +125,7 @@ function render() {
     const z = x.p && x.o ? (x.p / x.o * 10).toFixed(1) + ' 折' : '';
     const sc = x.score == null ? '' : '<span class="b ' + (x.score >= 4 ? 'hot' : x.score === 3 ? 'mid' : 'low') + '">轉賣 ' + x.score + ' 分' + (x.score >= 4 ? '・已傳 LINE' : '') + '</span>';
     html += '<div class="c"><a href="' + (/^https?:/.test(x.k) ? esc(x.k) : 'https://www.tw.coupang.com/vp/products/' + encodeURIComponent(x.k)) + '">' +
-      '<img src="' + esc(x.img) + '" loading="lazy" alt=""><div class="t"><div class="n">' + esc(x.name) + '</div>' +
+      (x.img ? '<img src="' + esc(x.img) + '" loading="lazy" alt="" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'ni\'}))">' : '<div class="ni"></div>') + '<div class="t"><div class="n">' + esc(x.name) + '</div>' +
       (x.p ? '<div class="p"><b>' + z + '</b> $' + x.p.toLocaleString() + ' <s>$' + (x.o || 0).toLocaleString() + '</s></div>' : '<div class="p">LINE 群分享的連結</div>') +
       '<div class="m">' + esc(whoName(x.who)) + '・' + hm(x.t * 1000) + '・搜「' + esc(x.kw) + '」</div>' + sc + '</div></a>' +
       '<button class="x" data-k="' + esc(x.k) + '">略過</button></div>';

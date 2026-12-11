@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.4
+// @version      1.39.5
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -250,7 +250,7 @@
   const log = m => { const l = ls.get('cp30log', []); l.push([Date.now(), m]); if (l.length > 200) l.splice(0, l.length - 200); ls.set('cp30log', l); };
   const queue = () => { try { return JSON.parse(sessionStorage.getItem('cp30queue') || '[]'); } catch (e) { return []; } };
   const setQueue = l => ss.set('cp30queue', l.length ? JSON.stringify(l) : null);
-  // 1.39.4：12-11 LINE 群連結（沒有價格）也從同步頻道送來，畫清單時 x.p.toLocaleString 出錯 → 清單打不開。沒價格的不收、已收的濾掉
+  // 1.39.5：12-11 LINE 群連結（沒有價格）也從同步頻道送來，畫清單時 x.p.toLocaleString 出錯 → 清單打不開。沒價格的不收、已收的濾掉
   const loadList = () => ls.get('cp30list', []).filter(x => x && x.p > 0 && x.o > 0);
   const saveList = l => ls.set('cp30list', l);
   // 清掉過的商品記在 cp30gone（商品編號 → 當時價格）：之後再搜到、價格沒更低就不再列進清單
@@ -278,7 +278,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.4';
+  const VER = '1.39.5';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -388,7 +388,7 @@
     if (ev.t === 'add') {
       const at = new Set(l.map(y => key(y.url))); let add = 0;
       ev.x.forEach(x => {
-        if (!(x && x.p > 0 && x.o > 0 && x.url)) return;   // 1.39.4：LINE 群分享的連結沒有價格，只給清單 App，不進手機清單
+        if (!(x && x.p > 0 && x.o > 0 && x.url)) return;   // 1.39.5：LINE 群分享的連結沒有價格，只給清單 App，不進手機清單
         const k = key(x.url);
         if (ev.force) delete g[k];
         else if (k in g && x.p >= g[k]) return;
@@ -771,8 +771,9 @@
         box.appendChild(el('div', 'position:absolute;top:6px;left:6px;z-index:3;padding:2px 8px;border-radius:8px;background:' + C.red + ';color:#fff;font:800 18px/1.3 ' + FONT + ';pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.25)', (p / o * 10).toFixed(1) + ' 折'));
         const name = a.querySelector('[class*="productName"]')?.textContent.trim() || '';
         const im = a.querySelector('img');
-        let img = im ? (im.currentSrc || im.getAttribute('src') || im.dataset.src || '') : '';
-        if (img && !/^data:/.test(img)) img = new URL(img, location.origin).href; else img = '';
+        // 12-11 破圖：圖還沒載入時 src 是 data: 佔位圖，改挑第一個真的網址（含 data-src、srcset）
+        let img = im ? ([im.currentSrc, im.getAttribute('src'), im.dataset.src, im.dataset.imgSrc, im.dataset.original, (im.getAttribute('srcset') || im.dataset.srcset || '').split(/[\s,]+/)[0]].find(u => u && !/^data:/.test(u)) || '') : '';
+        if (img) img = new URL(img, location.origin).href;
         // 一次性修正（2026-11-25）：Claude 測試時誤刪的「欣蜜兒」衛生紙，搜到時從「不再列入」拿掉，讓它回到清單（只在手機、只做一次）
         if (coarse && !ls.get('cp30fix2', 0) && /欣蜜兒/.test(name)) {
           const g = loadGone(), k = key(new URL(a.getAttribute('href'), location.origin).href.split('&')[0]);
