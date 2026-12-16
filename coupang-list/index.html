@@ -253,8 +253,8 @@ function renderLine() {
   const ck = h.line_check;
   html += row(ck === 0 || ck === 3 || ck == null, 'LINE 聊天視窗：' + (ck === 0 || ck === 3 ? '正常' : ck == null ? '還沒檢查' : '找不到'), '在 Mac 的 LINE 打開「當當比較懶」聊天視窗');
   // 12-16 使用者：要看「LINE 那邊什麼時候傳了幾則、過去一天傳了幾則」
-  const lgRow = (name, last, n) => '<div class="d"><b>' + name + '</b><span class="w">過去 24 小時 ' + (n || 0) + ' 則</span><span class="s">' + (last ? '最後 ' + hm(last * 1000) + '（' + ago(last) + '）' : '今天還沒有') + '</span></div>';
-  if (h.lg_24 != null) $('lg').innerHTML = lgRow('LINE 群→清單', h.lg_last, h.lg_24) + lgRow('爬蟲→你的 LINE', h.ln_last || h.line_t, h.ln_24);
+  const lgRow = (name, last, n, since) => '<div class="d"><b>' + name + '</b><span class="w">' + (since ? hm(since * 1000) + ' 起 ' : '過去 24 小時 ') + (n || 0) + ' 則</span><span class="s">' + (last ? '最後 ' + hm(last * 1000) + '（' + ago(last) + '）' : '今天還沒有') + '</span></div>';
+  if (h.lg_24 != null) $('lg').innerHTML = lgRow('LINE 群→清單', h.lg_last, h.lg_24, h.lg_since) + lgRow('爬蟲→你的 LINE', h.ln_last || h.line_t, h.ln_24, h.ln_since);
   $('lsum').innerHTML = '<span class="dot' + (bad.length ? ' bad' : '') + '"></span>' + (bad.length ? '通知線路：' + esc(bad[0]) : '通知線路正常');
   $('lrows').innerHTML = html + '<button class="btn" onclick="load(true)">重新檢查</button>';
   if (bad.length) $('line').open = true;
