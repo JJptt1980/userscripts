@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.5
+// @version      1.39.6
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -278,7 +278,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.5';
+  const VER = '1.39.6';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -770,9 +770,10 @@
         if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
         box.appendChild(el('div', 'position:absolute;top:6px;left:6px;z-index:3;padding:2px 8px;border-radius:8px;background:' + C.red + ';color:#fff;font:800 18px/1.3 ' + FONT + ';pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.25)', (p / o * 10).toFixed(1) + ' 折'));
         const name = a.querySelector('[class*="productName"]')?.textContent.trim() || '';
-        const im = a.querySelector('img');
         // 12-11 破圖：圖還沒載入時 src 是 data: 佔位圖，改挑第一個真的網址（含 data-src、srcset）
-        let img = im ? ([im.currentSrc, im.getAttribute('src'), im.dataset.src, im.dataset.imgSrc, im.dataset.original, (im.getAttribute('srcset') || im.dataset.srcset || '').split(/[\s,]+/)[0]].find(u => u && !/^data:/.test(u)) || '') : '';
+        // 12-16 1.39.6：卡片第一張 img 常是「現金回饋」小徽章（/badges/），Mac 會濾掉變沒圖 → 每張 img 都看，跳過徽章，商品圖（thumbnail）優先
+        const cand = [...a.querySelectorAll('img')].flatMap(im => [im.currentSrc, im.getAttribute('src'), im.dataset.src, im.dataset.imgSrc, im.dataset.original, (im.getAttribute('srcset') || im.dataset.srcset || '').split(/[\s,]+/)[0]]).filter(u => u && !/^data:/.test(u) && !/\/badges?\//i.test(u));
+        let img = cand.find(u => /thumbnail/i.test(u)) || cand[0] || '';
         if (img) img = new URL(img, location.origin).href;
         // 一次性修正（2026-11-25）：Claude 測試時誤刪的「欣蜜兒」衛生紙，搜到時從「不再列入」拿掉，讓它回到清單（只在手機、只做一次）
         if (coarse && !ls.get('cp30fix2', 0) && /欣蜜兒/.test(name)) {
