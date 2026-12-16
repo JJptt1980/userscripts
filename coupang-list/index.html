@@ -44,7 +44,7 @@ summary.ld{color:var(--sub)} summary.ld::before{content:"";width:16px;height:16p
 .qhint{font-size:15px;color:var(--sub)}
 #line .r{color:var(--red)} .dot{width:10px;height:10px;border-radius:50%;background:var(--grn);flex:none} .dot.bad{background:var(--red)} #line .fix{color:var(--fg);font-size:15px;margin-left:24px}
 #top{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));min-width:44px;min-height:44px;border:0;border-radius:22px;background:rgba(127,127,127,.25);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:var(--fg);font:inherit;font-size:15px;padding:0 16px;display:none}
-#dev{display:grid;gap:4px;margin-bottom:4px}
+#dev,#lg{display:grid;gap:4px;margin-bottom:4px}
 .d{background:var(--card);border-radius:10px;padding:0 12px;min-height:34px;display:flex;align-items:center;gap:8px;font-size:14px}
 .d b{font-weight:600}.d .w{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d .s{color:var(--sub);font-size:12px;white-space:nowrap}
 .d.org .w{color:var(--org)} .d.bad .w{color:var(--red)}
@@ -86,6 +86,7 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}#list
 <details id="q" class="box"><summary id="qsum" class="ld">排隊的字 讀取中…</summary><div class="rows"><div class="qhint">點一下或往左滑可刪除；新增的字排在最前面</div><div class="qa"><input id="qn" class="qin" placeholder="新增要搜的字（可用逗號一次加多個）"><button class="btn" id="qadd">新增</button></div><input id="qf" class="qin" type="search" placeholder="找排隊的字"><div id="qrows"></div><button class="btn" id="qmore" hidden></button><button class="btn" id="qclose">收起</button></div></details>
 </div>
 <div id="dev"></div>
+<div id="lg"></div>
 <button id="top">↑ 回到頂部</button>
 <main id="list"></main>
 <div id="nuke" hidden><div class="nb"><div id="nmsg"></div><button id="nyes"><span>☢️</span>清掉</button><button id="nno">取消</button></div></div>
@@ -156,21 +157,22 @@ async function loadDev() {
       (await (await fetch(h + '/' + T + '/json?poll=1&since=3h', { cache: 'no-store' })).text()).split('\n').forEach(line => {
         try { const m = JSON.parse(line), e = JSON.parse(m.message);
           if (e.t === 'kw') takeQ(m.time, e.kw);
-          if (e.t !== 'hb' || !String(e.d || '').startsWith('phone')) return;
+          if (e.t !== 'hb' || !(String(e.d || '').startsWith('phone') || e.d === 'mac')) return;   // 12-16 使用者：看不到 Mac 有沒有在跑 → Mac 爬蟲心跳也列
           if (!last[e.d] || last[e.d].time < m.time) last[e.d] = { time: m.time, e }; } catch (err) {}
       });
     } catch (e) {}
   }
-  const rows = Object.values(last).sort((a, b) => String(a.e.m).localeCompare(String(b.e.m)));
+  const rows = Object.values(last).sort((a, b) => (a.e.d === 'mac') - (b.e.d === 'mac') || String(a.e.m).localeCompare(String(b.e.m)));
   rows.forEach(({ e }) => { if (e.m) names[e.d] = String(e.m).replace(/（.*）/, ''); }); ST.set('cpl_names', names);
   const STATE = { '翻頁中': '搜尋中', '換字休息': '休息，等一下換字', '被擋，休息中': '被擋，休息中', '接著搜（等待）': '等待中', '停止': '停止' };
   $('dev').innerHTML = rows.map(({ time, e }) => {
     const min = Math.round((Date.now() / 1000 - time) / 60), stale = min > 15;
-    const name = String(e.m || e.d).replace(/（.*）/, '');
+    const name = e.d === 'mac' ? 'Mac' : String(e.m || e.d).replace(/（.*）/, '');
     const st = STATE[e.state] || e.state || '';
     const lvs = String(e.lv || '').split(',').filter(Boolean), newLv = lvs.some(v => +v.split('.')[0] > 1 || (+v.split('.')[0] === 1 && +v.split('.')[1] >= 3));
     const upd = (latest && e.v && e.v !== latest ? '待更新' : '') + (lvs.length && !newLv ? ' 載入器舊' : '');
-    const what = stale ? min + ' 分鐘沒消息，可能停了' : st + (e.kw && e.state === '翻頁中' ? '「' + esc(e.kw) + '」' : '');
+    const nx = e.d === 'mac' && e.next ? String(e.next).slice(11, 16) : '';
+    const what = stale ? min + ' 分鐘沒消息，可能停了' : st + (e.kw && /翻頁中|掃描中/.test(e.state) ? '「' + esc(e.kw) + '」' : '') + (nx && !/掃描/.test(e.state || '') ? '，' + nx + ' 再掃' : '');
     const cls = stale ? ' bad' : /被擋/.test(e.state || '') ? ' org' : '';
     return '<div class="d' + cls + '"><b>' + esc(name) + '</b><span class="w">' + what + '</span><span class="s">' + (stale ? '' : (min < 1 ? '剛剛' : min + ' 分前')) + (upd ? '・' + upd : '') + '</span></div>';
   }).join('');
@@ -250,6 +252,9 @@ function renderLine() {
   html += row(!lineBad, h.line_code === 5 ? 'LINE：上一則可能沒送到' : h.line_failures >= 3 ? 'LINE：送出失敗 ' + h.line_failures + ' 次' : 'LINE：' + ago(h.line_t) + '送出' + (h.line_pending ? '，待送 ' + h.line_pending + ' 則' : ''), '看一下 Mac 的 LINE 有沒有登入');
   const ck = h.line_check;
   html += row(ck === 0 || ck === 3 || ck == null, 'LINE 聊天視窗：' + (ck === 0 || ck === 3 ? '正常' : ck == null ? '還沒檢查' : '找不到'), '在 Mac 的 LINE 打開「當當比較懶」聊天視窗');
+  // 12-16 使用者：要看「LINE 那邊什麼時候傳了幾則、過去一天傳了幾則」
+  const lgRow = (name, last, n) => '<div class="d"><b>' + name + '</b><span class="w">過去 24 小時 ' + (n || 0) + ' 則</span><span class="s">' + (last ? '最後 ' + hm(last * 1000) + '（' + ago(last) + '）' : '今天還沒有') + '</span></div>';
+  if (h.lg_24 != null) $('lg').innerHTML = lgRow('LINE 群→清單', h.lg_last, h.lg_24) + lgRow('爬蟲→你的 LINE', h.ln_last || h.line_t, h.ln_24);
   $('lsum').innerHTML = '<span class="dot' + (bad.length ? ' bad' : '') + '"></span>' + (bad.length ? '通知線路：' + esc(bad[0]) : '通知線路正常');
   $('lrows').innerHTML = html + '<button class="btn" onclick="load(true)">重新檢查</button>';
   if (bad.length) $('line').open = true;
