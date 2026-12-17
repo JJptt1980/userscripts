@@ -47,8 +47,10 @@ summary.ld{color:var(--sub)} summary.ld::before{content:"";width:16px;height:16p
 #line .r{color:var(--red)} .dot{width:10px;height:10px;border-radius:50%;background:var(--grn);flex:none} .dot.bad{background:var(--red)} #line .fix{color:var(--fg);font-size:15px;margin-left:24px}
 #top{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));min-width:44px;min-height:44px;border:0;border-radius:22px;background:rgba(127,127,127,.25);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:var(--fg);font:inherit;font-size:15px;padding:0 16px;display:none}
 #dev,#lg{display:grid;gap:4px;margin-bottom:4px}
-.d{background:var(--card);border-radius:10px;padding:0 12px;min-height:34px;display:flex;align-items:center;gap:8px;font-size:14px}
-.d b{font-weight:600}.d .w{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d .s{color:var(--sub);font-size:12px;white-space:nowrap}
+/* 12-17 使用者：上方狀態區「縮小成 30%」→ 一列一列改成小膠囊、自動排兩三行 */
+#dev,#lg{display:flex;flex-wrap:wrap}
+.d{background:var(--card);border-radius:8px;padding:2px 8px;min-height:24px;display:flex;align-items:center;gap:4px;font-size:12px;max-width:100%}
+.d b{font-weight:600}.d .w{min-width:0;max-width:10em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d .s{color:var(--sub);font-size:11px;white-space:nowrap}
 .d.org .w{color:var(--org)} .d.bad .w{color:var(--red)}
 .c{display:flex;gap:16px;align-items:center;background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px;transition:opacity .25s,transform .25s}
 .c.gone{opacity:0;transform:translateX(-40px)}
@@ -255,8 +257,8 @@ function renderLine() {
   const ck = h.line_check;
   html += row(ck === 0 || ck === 3 || ck == null, 'LINE 聊天視窗：' + (ck === 0 || ck === 3 ? '正常' : ck == null ? '還沒檢查' : '找不到'), '在 Mac 的 LINE 打開「當當比較懶」聊天視窗');
   // 12-16 使用者：要看「LINE 那邊什麼時候傳了幾則、過去一天傳了幾則」
-  const lgRow = (name, last, n, since) => '<div class="d"><b>' + name + '</b><span class="w">' + (since ? hm(since * 1000) + ' 起 ' : '過去 24 小時 ') + (n || 0) + ' 則</span><span class="s">' + (last ? '最後 ' + hm(last * 1000) + '（' + ago(last) + '）' : '今天還沒有') + '</span></div>';
-  if (h.lg_24 != null) $('lg').innerHTML = lgRow('LINE 群→清單', h.lg_last, h.lg_24, h.lg_since) + lgRow('爬蟲→你的 LINE', h.ln_last || h.line_t, h.ln_24, h.ln_since);
+  const lgRow = (name, last, n, since) => '<div class="d"><b>' + name + '</b><span class="w">' + (since ? hm(since * 1000) + '起' : '24h') + ' ' + (n || 0) + ' 則</span><span class="s">' + (last ? '最後 ' + hm(last * 1000) : '還沒有') + '</span></div>';
+  if (h.lg_24 != null) $('lg').innerHTML = lgRow('LINE群→清單', h.lg_last, h.lg_24, h.lg_since) + lgRow('爬蟲→LINE', h.ln_last || h.line_t, h.ln_24, h.ln_since);
   $('lsum').innerHTML = '<span class="dot' + (bad.length ? ' bad' : '') + '"></span>' + (bad.length ? '通知線路：' + esc(bad[0]) : '通知線路正常');
   $('lrows').innerHTML = html + '<button class="btn" onclick="load(true)">重新檢查</button>';
   if (bad.length) $('line').open = true;
