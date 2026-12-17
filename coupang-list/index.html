@@ -23,6 +23,7 @@ h1{font-size:20px;margin:0;font-weight:700;line-height:1.2}
 #appv{text-align:center;margin:24px 0 8px}#upd{min-height:44px;padding:0 16px;border:0;background:none;color:var(--sub);font:inherit;font-size:13px}   /* 12-17：從標題列移到頁尾，標題列不再被擠爆 */
 #itxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #upd[hidden]{display:none}
+.lm{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}.seg{display:flex;gap:4px}.seg button{min-width:40px;min-height:40px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:16px}.seg button.on{background:#0a84ff;color:#fff;font-weight:600}
 #info{color:var(--sub);font-size:13px;margin:0;min-height:36px;flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px}
 #info.bad{color:var(--red)}
 #info button,.btn{min-height:44px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:15px;padding:0 16px}
@@ -242,6 +243,15 @@ $('qrows').addEventListener('click', e => {
   renderQ(); toast('已刪除「' + b.dataset.q.slice(0, 14) + '」', true);
 });
 // 12-06 使用者：要隨時確認「手機 → Mac → Telegram → LINE」這條線通不通。Mac 發送者每 5 分鐘貼一次各段最後成功的時間
+let lineMinWant = 0;
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-lm]'); if (!b) return;
+  const n = +b.dataset.lm; lineMinWant = n; renderLine();
+  const body = JSON.stringify({ t: 'cfg', line_min: n, d: DEV, id: DEV + '-cfg-' + Date.now().toString(36) });
+  const res = await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).then(r => r.ok).catch(() => false)));
+  toast(res.some(Boolean) ? '已設定：' + n + ' 分以上傳 LINE' : '送不出去，等一下再按', false);
+  setTimeout(() => load(true), 20000);
+});
 function renderLine() {
   if (!T) return;
   const h = health, now = Date.now() / 1000;
@@ -261,6 +271,10 @@ function renderLine() {
   const lgRow = (name, last, n, since) => '<div class="d"><b>' + name + '</b><span class="w">' + (n || 0) + '則</span><span class="s">' + (last ? hm(last * 1000) : '') + '</span></div>';
   if (h.lg_24 != null) $('lg').innerHTML = lgRow('LINE群', h.lg_last, h.lg_24, h.lg_since) + lgRow('→LINE', h.ln_last || h.line_t, h.ln_24, h.ln_since);
   $('lsum').innerHTML = '<span class="dot' + (bad.length ? ' bad' : '') + '"></span>' + (bad.length ? '通知線路：' + esc(bad[0]) : '通知線路正常');
+  // 12-17 使用者：「幾分以上傳到 LINE（當當比較懶）」自己設。按了送 {t:cfg,line_min} 給 Mac，Mac 下一輪回報後畫面跟著變
+  const lm = lineMinWant || h.line_min || 4;
+  html += '<div class="lm"><span>轉賣幾分以上傳 LINE</span><span class="seg">' + [1, 2, 3, 4, 5].map(n => '<button data-lm="' + n + '"' + (n === lm ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</span></div>'
+    + '<div class="fix">現在：' + lm + ' 分以上才傳' + (lineMinWant && lineMinWant !== h.line_min ? '（已送出，等 Mac 套用）' : '') + '；3 分以下多半是查不到露天行情的</div>';
   $('lrows').innerHTML = html + '<button class="btn" onclick="load(true)">重新檢查</button>';
   if (bad.length) $('line').open = true;
 }
