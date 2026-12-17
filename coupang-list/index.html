@@ -153,7 +153,7 @@ async function fetchHost(h) {
   return ts ? { ts, items: [].concat(...Array.from({ length: by[ts].c }, (_, i) => by[ts].parts[i])) } : null;
 }
 // 12-06 使用者：看不懂現在哪台跑哪一版。從同步頻道讀每台手機最新的心跳，寫成「誰｜在做什麼｜幾分鐘前｜腳本版本（是不是最新）」
-const SRC = 'https://raw.githubusercontent.com/JJptt1980/coupang-30pct/main/coupang-30pct.user.js';
+const SRC = 'https://raw.githubusercontent.com/JJptt1980/userscripts/main/coupang-30pct.user.js';
 let latest = '';
 async function loadDev() {
   if (!T) return;
@@ -306,10 +306,28 @@ async function load(manual) {
   if (best && (!snap || best.ts >= snap.ts)) {
     snap = best; ST.set('cpl_snap', snap);
     const now = Date.now(), keys = new Set(snap.items.map(x => x.k));   // 新清單裡已經沒有、或超過一天的「不要」紀錄就丟掉
-    Object.keys(removed).forEach(k => { if (!keys.has(k) || now - removed[k] > 864e5) delete removed[k]; });
+    Object.keys(removed).forEach(k => { if (!keys.has(k)) delete removed[k]; });
+    const re = resync(snap.items, removed, snap.ts * 1000);
+    re.back.forEach(k => { delete removed[k]; });
     ST.set('cpl_removed', removed);
+    if (re.again.length && now - lastAgain > 5 * 6e4) { lastAgain = now; resendGone(re.again); }
   }
   render(); renderLine(); renderQ();
+}
+// 12-17 使用者「數字跟清單對不上」：12-16 22:24 清掉的 4 樣 Mac 沒收到，手機藏著、Mac 一直算在數字裡，滿 24 小時還會跑回來。
+// 清掉之後又重新找到的（x.t 比清掉晚）→ 照常顯示；清掉超過 2 分鐘、新清單裡卻還在的 → 再送一次刪除，直到 Mac 刪掉為止。
+let lastAgain = 0;
+function resync(items, removed, snapMs) {
+  const back = [], again = [];
+  items.forEach(x => { const r = removed[x.k]; if (!r) return;
+    if (x.t * 1000 > r) back.push(x.k); else if (snapMs > r + 12e4) again.push(x); });
+  return { back, again };
+}
+async function resendGone(items) {
+  for (let i = 0; i < items.length; i += 80) {
+    const body = JSON.stringify({ t: 'gone', x: items.slice(i, i + 80).map(x => [x.k, x.p]), d: DEV, id: DEV + '-re-' + Date.now().toString(36) + i });
+    await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).catch(() => 0)));
+  }
 }
 async function sendGone(x) {
   removed[x.k] = Date.now(); ST.set('cpl_removed', removed);
