@@ -41,6 +41,7 @@ summary.ld{color:var(--sub)} summary.ld::before{content:"";width:16px;height:16p
 .qr{position:relative;overflow:hidden;border-bottom:1px solid var(--line);min-height:48px;color:var(--fg);font-size:15px}
 .qr span{display:flex;align-items:center;min-height:48px;overflow-wrap:anywhere;transition:padding .2s}
 .qr.sw span{padding-right:88px}
+.qr em{font-style:normal;flex:1;min-width:0}.qz{flex:none;margin-left:8px;min-height:36px;border:0;border-radius:8px;background:var(--line);color:var(--sub);font:inherit;font-size:14px;padding:0 6px}.qz.on{background:#0a84ff;color:#fff}
 /* 12-08 使用者：字留在原位，只讓刪除鈕出現 */
 .qr button{position:absolute;right:0;top:6px;bottom:6px;width:80px;border:0;border-radius:10px;background:var(--red);color:#fff;font:inherit;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
 .qr.sw button{opacity:1;pointer-events:auto}
@@ -195,7 +196,11 @@ function renderQ() {
   // 評審：116 個太長 → 可搜尋；平常只列前 20 個，按「顯示全部」才展開；刪除往左滑才出現
   const f = $('qf').value.trim().toLowerCase(), hit = f ? ks.filter(k => k.toLowerCase().includes(f)) : ks;
   const show = f || qall ? hit : hit.slice(0, 20);
-  $('qrows').innerHTML = show.map(k => '<div class="qr"><span>' + esc(k) + '</span><button data-q="' + esc(k) + '">刪除</button></div>').join('') || (f ? '<div class="qhint">沒有符合的字</div>' : '');
+  // 12-17 使用者：每個字可以設折數（爬蟲認得「字 N折」）。右邊選單：預設＝用爬蟲設定的折數
+  const ZS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9];
+  const zsel = k => { const m = k.match(/^(.*?)\s*(\d+(?:\.\d+)?)\s*折$/), z = m ? +m[2] : 0;
+    return '<select class="qz' + (z ? ' on' : '') + '" data-qz="' + esc(k) + '"><option value="0">預設</option>' + ZS.concat(z && !ZS.includes(z) ? [z] : []).map(n => '<option value="' + n + '"' + (n === z ? ' selected' : '') + '>' + n + ' 折</option>').join('') + '</select>'; };
+  $('qrows').innerHTML = show.map(k => '<div class="qr"><span><em>' + esc(k.replace(/\s*\d+(?:\.\d+)?\s*折$/, '')) + '</em>' + zsel(k) + '</span><button data-q="' + esc(k) + '">刪除</button></div>').join('') || (f ? '<div class="qhint">沒有符合的字</div>' : '');
   $('qmore').hidden = show.length >= hit.length; $('qmore').textContent = '顯示全部 ' + hit.length + ' 個';
 }
 let qall = false, sx = -1, srow = null;
@@ -235,7 +240,19 @@ async function qflush() {
   if (res.some(Boolean)) takeQ(Date.now() / 1000, next); else toast('沒刪成功，網路不通，等一下再試', false);
   renderQ();
 }
+$('qrows').addEventListener('change', async e => {
+  const sel = e.target.closest('select[data-qz]'); if (!sel || !kwq) return;
+  qflush();
+  const old = sel.dataset.qz, base = old.replace(/\s*\d+(?:\.\d+)?\s*折$/, ''), z = +sel.value, nk = z ? base + ' ' + z + '折' : base;
+  const next = kwq.q.split('\n').map(l => l.trim() === old ? nk : l).join('\n');
+  const body = JSON.stringify({ t: 'kw', kw: next, d: DEV, id: DEV + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
+  const res = await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).then(r => r.ok).catch(() => false)));
+  if (res.some(Boolean)) { takeQ(Date.now() / 1000, next); toast('「' + base.slice(0, 12) + '」' + (z ? '改用 ' + z + ' 折' : '改回預設折數'), false); }
+  else toast('沒改成功，網路不通，等一下再試', false);
+  renderQ();
+});
 $('qrows').addEventListener('click', e => {
+  if (e.target.closest('select')) return;
   const b = e.target.closest('button[data-q]');
   if (!b) { const r = e.target.closest('.qr'); if (r) r.classList.toggle('sw'); return; }   // 沒有觸控（電腦）時點一下也能叫出刪除
   qflush(); flush();
