@@ -20,6 +20,8 @@ h1{font-size:20px;margin:0;font-weight:700;line-height:1.2}
 #sum{color:var(--sub);font-size:13px}
 #clr{min-height:36px;padding:0 4px;border:0;background:none;color:var(--sub);font:inherit;font-size:13px;white-space:nowrap}
 #clr[hidden]{display:none}
+#upd{min-height:36px;padding:0 4px;border:0;background:none;color:#0a84ff;font:inherit;font-size:13px;white-space:nowrap}
+#upd[hidden]{display:none}
 #info{color:var(--sub);font-size:13px;margin:0;min-height:36px;flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px}
 #info.bad{color:var(--red)}
 #info button,.btn{min-height:44px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:15px;padding:0 16px}
@@ -81,7 +83,7 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}#list
 </style></head><body>
 <div id="ptr">放開重新整理</div>
 <div class="hd"><header><h1>酷澎清單</h1><span id="sum"></span></header>
-<div id="info"><span id="itxt"></span><button id="clr" hidden>全部清掉</button></div></div>
+<div id="info"><span id="itxt"></span><button id="clr" hidden>全部清掉</button><button id="upd" hidden>更新 App</button></div></div>
 <div class="two"><details id="line" class="box"><summary id="lsum" class="ld">通知線路 檢查中…</summary><div class="rows" id="lrows"></div></details>
 <details id="q" class="box"><summary id="qsum" class="ld">排隊的字 讀取中…</summary><div class="rows"><div class="qhint">點一下或往左滑可刪除；新增的字排在最前面</div><div class="qa"><input id="qn" class="qin" placeholder="新增要搜的字（可用逗號一次加多個）"><button class="btn" id="qadd">新增</button></div><input id="qf" class="qin" type="search" placeholder="找排隊的字"><div id="qrows"></div><button class="btn" id="qmore" hidden></button><button class="btn" id="qclose">收起</button></div></details>
 </div>
@@ -335,4 +337,6 @@ addEventListener('touchstart', e => { py = scrollY <= 0 ? e.touches[0].clientY :
 addEventListener('touchmove', e => { if (py < 0) return; const d = e.touches[0].clientY - py; $('ptr').style.height = Math.max(0, Math.min(48, d / 2)) + 'px'; }, { passive: true });
 addEventListener('touchend', () => { if (py >= 0 && parseInt($('ptr').style.height) >= 40) load(true); py = -1; $('ptr').style.height = '0'; });
 render(); load(); setInterval(() => { if (!document.hidden && !pending) load(); }, 60000);
+// 12-17 使用者「要更新按鈕」：只在 Android 清單 App 裡（有 window.CPL）顯示，按了由 App 查新版並下載
+if (window.CPL) { const u = $('upd'); u.hidden = false; try { u.textContent = '更新 App（' + CPL.version() + '）'; } catch (e) {} u.onclick = () => CPL.update(); }
 </script></body></html>
