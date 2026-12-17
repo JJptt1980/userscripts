@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.6
+// @version      1.39.7
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -278,7 +278,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.6';
+  const VER = '1.39.7';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -494,7 +494,9 @@
     ls.set('cp30preset', 1);
   }
   // 自己在酷澎搜過的字，自動加到排隊清單最後面（已經有的不重複加）
-  if (Q && !kwList().includes(Q)) setKw([...kwLines(), Q].join('\n'));
+  // 1.39.7：先等收完別台的清單再加。以前一開頁就拿手上的舊清單整份送出，把別台剛改的（例如「K金 1折」）蓋掉（12-17 14:52、15:09）
+  const addQ = () => { if (Q && !kwList().includes(Q)) setKw([...kwLines(), Q].join('\n')); };
+  if (Date.now() - ls.get('cp30pollAt', 0) < 5 * 60000) addQ(); else setTimeout(addQ, 12000);
   // 1.36.0 折數循環（使用者要求）：設定「最低～最高幾折」，每天從最低開始；清單每個字都搜完一輪，就換下一個折數（+1），超過最高回到最低，一直循環。
   // cp30relax = { day, lv: 這一輪用幾折, t: 這一輪從什麼時候開始 }；字後面自己寫的折數（例如「衛生紙 5折」）不受影響
   const zMin = () => cfg.zhe, zMax = () => Math.max(cfg.zhe, cfg.zheMax || cfg.zhe);
@@ -515,6 +517,9 @@
   // 所以這種字只收「商品名稱裡有這個字的型號或品牌」的。通用字（WiFi、6、兩入、路由器、系列）不算
   const KWZ = (kwLines().map(parseKw).find(x => x.name === Q && x.zhe) || {}).zhe || 0;
   const RELTOK = KWZ ? Q.toLowerCase().split(/\s+/).filter(t => t && !['wifi', 'wifi6', '6', '7', '兩入', '雙入', '路由器', '系列', '組'].includes(t) && (t.length >= 3 || /[\u4e00-\u9fff]{2,}/.test(t))) : [];
+  // 1.39.7（12-17 使用者）：珠寶首飾類一律 1 折以下才算，看品名、不管用哪個字搜到；規則跟 Mac 的 kwscan.is_jewelry 一樣
+  const isJewelry = n => /耳環|耳釘|耳扣|耳夾|耳骨|養耳棒|項鍊|項鏈|手鍊|手鏈|腳鍊|手鐲|戒指|對戒|尾戒|鑽戒|胸針|珠寶|首飾|莫桑|純銀|K金/.test(n) || (/手環/.test(n) && !/智慧|智能|運動|負重|健身|心率|防蚊|小米|錶帶|兒童/.test(n));
+  const maxZhe = n => isJewelry(n || '') ? Math.min(T, 0.1) : T;
   const relevant = name => !RELTOK.length || RELTOK.some(t => (name || '').toLowerCase().replace(/\s+/g, '').includes(t.replace(/\s+/g, '')));
 
   // 單位價格：從商品名稱抓「100 抽 x 24 包」「1000ml」「2kg」這類字，算每 100 抽／100ml／100g（或每入）多少錢；抓不到就不顯示
@@ -764,7 +769,8 @@
       if (d && !p) return;
       a.dataset.cp30 = 1;
       const box = a.closest('li') || a;
-      if (o && p && p / o <= T && relevant(a.querySelector('[class*="productName"]')?.textContent || a.textContent)) {
+      const nm = a.querySelector('[class*="productName"]')?.textContent || a.textContent;
+      if (o && p && p / o <= maxZhe(nm) && relevant(nm)) {
         box.style.outline = '3px solid ' + C.red; n++;
         // 紅框商品左上角大字折數，滑頁時一眼看到
         if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
