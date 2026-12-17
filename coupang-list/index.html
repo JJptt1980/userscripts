@@ -66,6 +66,7 @@ summary.ld{color:var(--sub)} summary.ld::before{content:"";width:16px;height:16p
 .b{justify-self:start;font-size:13px;border-radius:6px;padding:2px 8px}
 .hot{background:#ffe1e0;color:#b00}.mid{background:#fff2cc;color:#7a5b00}.low{background:var(--line);color:var(--sub)}
 @media (prefers-color-scheme:dark){.hot{background:#4a1512;color:#ff8a80}.mid{background:#3d3100;color:#ffd60a}}
+.bs{flex:none;display:grid;gap:8px}button.ln{min-width:64px;min-height:44px;border:0;border-radius:10px;background:#06c755;color:#fff;font:inherit;font-size:15px;font-weight:600}button.ln:disabled{background:var(--line);color:var(--sub);font-weight:400}
 button.x{flex:none;min-width:64px;min-height:44px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:15px}
 #toast{position:fixed;left:16px;right:16px;max-width:568px;margin:0 auto;bottom:calc(16px + env(safe-area-inset-bottom));background:rgba(29,29,31,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;border-radius:12px;padding:8px 8px 8px 16px;display:none;align-items:center;justify-content:space-between;gap:8px;font-size:15px}
 #toast button{border:0;background:none;color:#0a84ff;font:inherit;font-weight:600;min-height:44px;padding:0 8px}
@@ -107,7 +108,7 @@ const ST = { get(k, d) { try { const v = localStorage.getItem(k); return v == nu
 let T = (location.hash.match(/t=([A-Za-z0-9_-]{8,64})/) || [])[1] || ST.get('cpl_t', '');
 if (T) ST.set('cpl_t', T);
 const DEV = ST.get('cpl_dev', '') || (() => { const d = 'app-' + Math.random().toString(36).slice(2, 8); ST.set('cpl_dev', d); return d; })();
-let health = null, snap = ST.get('cpl_snap', null), removed = ST.get('cpl_removed', {}), pending = null, failed = false;
+let health = null, snap = ST.get('cpl_snap', null), removed = ST.get('cpl_removed', {}), pending = null, failed = false, lined = ST.get('cpl_lined', {});
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hm = t => new Date(t).toTimeString().slice(0, 5);
@@ -131,12 +132,14 @@ function render() {
   items.forEach(x => {
     const lab = dayLabel(x.t); if (lab !== last) { html += '<h2>' + lab + '</h2>'; last = lab; }
     const z = x.p && x.o ? (x.p / x.o * 10).toFixed(1) + ' 折' : '';
-    const sc = x.score == null ? '' : '<span class="b ' + (x.score >= 4 ? 'hot' : x.score === 3 ? 'mid' : 'low') + '">轉賣 ' + x.score + ' 分' + (x.score >= 4 ? '・已傳 LINE' : '') + '</span>';
+    const sc = x.score == null ? '' : '<span class="b ' + (x.score >= 4 ? 'hot' : x.score === 3 ? 'mid' : 'low') + '">轉賣 ' + x.score + ' 分' + (x.score >= 4 && !x.ln ? '・已傳 LINE' : '') + '</span>';
     html += '<div class="c"><a href="' + (/^https?:/.test(x.k) ? esc(x.k) : 'https://www.tw.coupang.com/vp/products/' + encodeURIComponent(x.k)) + '">' +
       (x.img ? '<img src="' + esc(x.img) + '" loading="lazy" alt="" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'ni\'}))">' : '<div class="ni"></div>') + '<div class="t"><div class="n">' + esc(x.name) + '</div>' +
       (x.p ? '<div class="p"><b>' + z + '</b> $' + x.p.toLocaleString() + ' <s>$' + (x.o || 0).toLocaleString() + '</s></div>' : '<div class="p">LINE 群分享的連結</div>') +
       '<div class="m">' + esc(whoName(x.who)) + '・' + hm(x.t * 1000) + '・搜「' + esc(x.kw) + '」</div>' + sc + '</div></a>' +
-      '<button class="x" data-k="' + esc(x.k) + '">略過</button></div>';
+      // 12-18 使用者：喜歡的按「傳 LINE」就傳到 LINE 群，傳過的不再傳（Mac 那邊也會擋重複）
+      '<div class="bs"><button class="ln" data-k="' + esc(x.k) + '"' + (x.ln || lined[x.k] ? ' disabled>已傳' : '>傳 LINE') + '</button>' +
+      '<button class="x" data-k="' + esc(x.k) + '">略過</button></div></div>';
   });
   $('list').innerHTML = html || (snap ? '<div class="empty"><div>還沒找到三折以下的商品</div><button class="btn" onclick="load(true)">重新整理</button></div>'
     : failed ? '' : '<div class="sk"></div><div class="sk"></div><div class="sk"></div>');
@@ -342,7 +345,17 @@ function toast(msg, undo) {
   $('toast').style.display = 'flex'; clearTimeout(tt); tt = setTimeout(() => { $('toast').style.display = 'none'; }, 4000);
 }
 const flush = () => { if (!pending) return; const p = pending; pending = null; clearTimeout(p.timer); sendGone(p.x); };
-$('list').addEventListener('click', e => {
+$('list').addEventListener('click', async e => {
+  const l = e.target.closest('button.ln');
+  if (l) {
+    const k = l.dataset.k; if (lined[k]) return;
+    l.disabled = true; l.textContent = '傳送中';
+    const body = JSON.stringify({ t: 'line', k, d: DEV, id: DEV + '-ln-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
+    const res = await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).then(r => r.ok).catch(() => false)));
+    if (res.some(Boolean)) { lined[k] = Date.now(); ST.set('cpl_lined', lined); l.textContent = '已傳'; toast('已排進 LINE，Mac 幾秒內送出', false); }
+    else { l.disabled = false; l.textContent = '傳 LINE'; toast('送不出去，網路不通，等一下再按', false); }
+    return;
+  }
   const b = e.target.closest('button.x'); if (!b) return;
   flush(); qflush();
   const x = (snap ? snap.items : []).find(i => i.k === b.dataset.k); if (!x) return;
