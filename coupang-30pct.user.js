@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.7
+// @version      1.39.8
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -278,7 +278,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.7';
+  const VER = '1.39.8';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -550,6 +550,25 @@
   }
 
   let n = 0, off = false, restUntil = 0, nextAt = 0, nextKw = '', nextT = 0;
+  // 1.39.8（12-18 使用者）：Mac 借這台當鏡頭拍照時，Safari 在前景翻頁 iPhone 就不給相機畫面（拍出全黑）。
+  // Mac 送 {t:'hold', d:這台, until:毫秒} 到 <同步頻道>-hold，這台在自動搜的時候每 10 秒看一次，收到就停在原頁不翻、不跳；
+  // 時間到或收到 {t:'go'} 就接著翻。指令在 Mac：~/Projects/酷澎爬蟲/tools/phone_hold.sh
+  let holdUntil = +ls.get('cp30hold', 0) || 0;
+  const held = () => Date.now() < holdUntil;
+  const checkHold = () => {
+    if (!SYNC) return;
+    fetch('https://ntfy.envs.net/' + SYNC + '-hold/json?poll=1&since=3m', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
+      let u = null;
+      t.split('\n').forEach(l => { try { const e = JSON.parse(JSON.parse(l).message);
+        if (e.d !== DEV && e.d !== '*') return;
+        if (e.t === 'hold' && +e.until > 0) u = +e.until; else if (e.t === 'go') u = 0; } catch (x) {} });
+      if (u === null || u === holdUntil) return;
+      const was = held(); holdUntil = u; ls.set('cp30hold', u);
+      if (held() !== was) log(held() ? 'Mac 借鏡頭：先停住不翻，到 ' + new Date(u).toTimeString().slice(0, 8) : 'Mac 還鏡頭了，接著翻');
+    }).catch(() => {});
+  };
+  setInterval(() => { if (ss.get('cp30auto') || nextAt || held()) checkHold(); }, 10000);
+  setTimeout(checkHold, 1000);
   const REST = 5 * 60 * 1000;   // 沒有商品（可能被擋）時休息 5 分鐘再重試
   const found = [];
   const num = t => +String(t).replace(/\D/g, '');
@@ -1014,7 +1033,7 @@
       let polled = 0;
       const go = () => {
         if (!nextAt) { ss.set('cp30next', null); return; }
-        if (Date.now() < nextAt || panelKind() === 'list') {
+        if (Date.now() < nextAt || panelKind() === 'list' || held()) {   // 1.39.8 借鏡頭中也先不跳
           if (ss.get('cp30chain')) { const p = pickNext(Q); if (p && p !== nextKw) { nextKw = kw = p; ss.set('cp30next', JSON.stringify({ kw, at: nextAt })); } }
           update(); nextT = setTimeout(go, 1000); return;
         }
@@ -1099,11 +1118,13 @@
   };
 
   const runAuto = () => {
+    if (held()) { update(); setTimeout(runAuto, 2000); return; }   // 1.39.8 借鏡頭中：停在這頁不翻
     const d = delay(); pageStart = Date.now(); pageDue = pageStart + d;
     setTimeout(() => {
       window.scrollTo(0, document.body.scrollHeight);   // 觸發延遲載入的商品
       setTimeout(() => { try {
         if (!ss.get('cp30auto')) return;               // 中途按了停止
+        if (held()) { runAuto(); return; }               // 1.39.8 等的時候 Mac 借鏡頭：這頁先不翻
         addFound(); update();
         if (panelKind() === 'list') { runAuto(); return; }   // 清單開著就先不翻，讓人慢慢看；關掉後下一輪接著翻
         const products = document.querySelectorAll('a[href*="/products/"]').length;
