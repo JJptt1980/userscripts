@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.9
+// @version      1.39.10
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -268,6 +268,8 @@
   let SYNC = /^__/.test(SYNC_EMB) ? '' : SYNC_EMB;
   try {
     const h = location.hash.match(/cp30sync=([A-Za-z0-9_-]{8,64})/);
+    const hd = location.hash.match(/cp30dev=((?:phone|pc)-[a-z0-9]{6})/);   // 1.39.10：無痕分頁接回原本的裝置代號（12-18 老婆那台開無痕變成新代號，清單、燈號都認不得）
+    if (hd) localStorage.setItem('cp30dev', JSON.stringify(hd[1]));
     if (h) { localStorage.setItem('cp30synckey', h[1]); history.replaceState(null, '', location.href.replace(/#.*$/, '')); setTimeout(() => { try { toast('同步設定好了：這台會跟其他手機、Mac 一起分工'); } catch (e) {} }, 2500); }
     if (SYNC) localStorage.setItem('cp30synckey', SYNC); else SYNC = localStorage.getItem('cp30synckey') || '';
   } catch (e) {}
@@ -278,7 +280,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.9';
+  const VER = '1.39.10';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
