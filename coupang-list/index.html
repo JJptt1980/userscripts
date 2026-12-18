@@ -167,17 +167,18 @@ async function loadDev() {
       (await (await fetch(h + '/' + T + '/json?poll=1&since=3h', { cache: 'no-store' })).text()).split('\n').forEach(line => {
         try { const m = JSON.parse(line), e = JSON.parse(m.message);
           if (e.t === 'kw') takeQ(m.time, e.kw);
-          if (e.t !== 'hb' || !(String(e.d || '').startsWith('phone') || e.d === 'mac')) return;   // 12-16 使用者：看不到 Mac 有沒有在跑 → Mac 爬蟲心跳也列
+          if (e.t !== 'hb' || !(/^(phone|pc)-/.test(String(e.d || '')) || e.d === 'mac')) return;   // 12-16 使用者：看不到 Mac 有沒有在跑 → Mac 爬蟲心跳也列；12-18 電腦瀏覽器（Mac Chrome 的酷澎腳本）也列
           if (!last[e.d] || last[e.d].time < m.time) last[e.d] = { time: m.time, e }; } catch (err) {}
       });
     } catch (e) {}
   }
+  for (const k in last) if (k.startsWith('pc-') && (Date.now() / 1000 - last[k].time > 15 * 60 || /^停止/.test(last[k].e.state || ''))) delete last[k];   // 12-18 電腦只在有在跑時列，關掉的不掛「沒消息」
   const rows = Object.values(last).sort((a, b) => (a.e.d === 'mac') - (b.e.d === 'mac') || String(a.e.m).localeCompare(String(b.e.m)));
   rows.forEach(({ e }) => { if (e.m) names[e.d] = String(e.m).replace(/（.*）/, ''); }); ST.set('cpl_names', names);
   const STATE = { '翻頁中': '', '換字休息': '休息', '被擋，休息中': '被擋', '接著搜（等待）': '等待', '停止': '停止' };   // 12-17 縮成小膠囊：字越短越好
   $('dev').innerHTML = rows.map(({ time, e }) => {
     const min = Math.round((Date.now() / 1000 - time) / 60), stale = min > 15;
-    const name = e.d === 'mac' ? 'Mac' : String(e.m || e.d).replace(/（.*）/, '');
+    const name = e.d === 'mac' ? 'Mac' : e.d.startsWith('pc-') ? '電腦' : String(e.m || e.d).replace(/（.*）/, '');
     const st = e.state in STATE ? STATE[e.state] : (e.state || '');
     const lvs = String(e.lv || '').split(',').filter(Boolean), newLv = lvs.some(v => +v.split('.')[0] > 1 || (+v.split('.')[0] === 1 && +v.split('.')[1] >= 3));
     const upd = (latest && e.v && e.v !== latest ? '待更新' : '') + (lvs.length && !newLv ? ' 載入器舊' : '');
