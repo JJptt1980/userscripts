@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.8
+// @version      1.39.9
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -278,7 +278,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.8';
+  const VER = '1.39.9';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -968,7 +968,10 @@
         if (tries === 1) log('酷澎搜尋頁沒正常回應（' + why + '），先留在這頁，每分鐘再試「' + kw + '」');
         if (tries === 1 || tries % 10 === 0) try { diagX('pre_fail', { why, tries }); } catch (e) {}
         toast('酷澎搜尋頁沒回應（' + why + '），留在這頁每分鐘再試');
-        goingKw = ''; setTimeout(() => goKeyword(kw), 60000);
+        // 1.39.9：酷澎回 403（被擋）時越等越久再試：1、5、10 分鐘，之後每 30 分鐘；其他狀況照舊每分鐘（12-18 19:13 起兩台每分鐘試一次被擋一個多小時）
+        const wait = /^狀態 403/.test(why) ? [1, 5, 10][tries - 1] || 30 : 1;
+        if (wait > 1) log('被擋，' + wait + ' 分鐘後再試「' + kw + '」（第 ' + tries + ' 次）');
+        goingKw = ''; setTimeout(() => goKeyword(kw), wait * 60000);
       };
       // 1.38.11：12-06 兩台換字時跳過去的搜尋頁卡了 2.5～3.5 小時（舊頁一關腳本就死了，18:30 兩台同一秒才開起來）。
       //          改成先在背景抓一次真正要去的搜尋頁（20 秒），回 200 而且有商品清單才跳；不然留在原頁每分鐘再試，並回報酷澎回了什麼
