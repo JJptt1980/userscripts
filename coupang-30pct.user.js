@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.10
+// @version      1.39.11
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -280,7 +280,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.10';
+  const VER = '1.39.11';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -313,7 +313,7 @@
     const ua = navigator.userAgent;
     if (/iPhone/.test(ua)) {
       const t = { '375x667x2': 'iPhone SE/8', '414x736x3': 'iPhone 8 Plus', '375x812x3': 'iPhone mini/11 Pro/X', '414x896x2': 'iPhone 11/XR',
-        '414x896x3': 'iPhone 11 Pro Max', '390x844x3': 'Lalo（12 Pro）', '428x926x3': '老婆（12 Pro Max）', '393x852x3': 'iPhone 14 Pro/15/16',
+        '414x896x3': 'iPhone 11 Pro Max', '390x844x3': 'Lalo（12 Pro）', '428x926x3': 'iPhone kim（12 Pro Max）', '393x852x3': 'iPhone 14 Pro/15/16',
         '430x932x3': 'iPhone 15 Pro Max/16 Plus', '402x874x3': 'iPhone 16 Pro/17', '440x956x3': 'iPhone 16 Pro Max/17 Pro Max', '420x912x3': 'iPhone Air' }[w + 'x' + h + 'x' + r];
       return t || ('iPhone ' + w + '×' + h);
     }
