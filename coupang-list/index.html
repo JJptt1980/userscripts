@@ -138,8 +138,8 @@ function render() {
       (x.p ? '<div class="p"><b>' + z + '</b> $' + x.p.toLocaleString() + ' <s>$' + (x.o || 0).toLocaleString() + '</s></div>' : '<div class="p">LINE 群分享的連結</div>') +
       '<div class="m">' + esc(whoName(x.who)) + '・' + hm(x.t * 1000) + '・搜「' + esc(x.kw) + '」</div>' + sc + '</div></a>' +
       // 12-18 使用者：喜歡的按「傳 LINE」就傳到 LINE 群，傳過的不再傳（Mac 那邊也會擋重複）
-      // 12-19 改進 6：LINE 群只收酷澎商品；蝦皮等其他連結按了一定被擋 → 不顯示按鈕
-      '<div class="bs">' + (/^\d+$|coupa\.ng|coupang\.com/.test(x.k) ? '<button class="ln" data-k="' + esc(x.k) + '"' + (x.ln || lined[x.k] ? ' disabled>已傳' : '>傳 LINE') + '</button>' : '') +
+      // 12-19 使用者更正：社群的蝦皮等非酷澎連結也要能傳 LINE → 每樣都有按鈕
+      '<div class="bs"><button class="ln" data-k="' + esc(x.k) + '"' + (x.ln || lined[x.k] ? ' disabled>已傳' : '>傳 LINE') + '</button>' +
       '<button class="x" data-k="' + esc(x.k) + '">略過</button></div></div>';
   });
   $('list').innerHTML = html || (snap ? '<div class="empty"><div>還沒找到三折以下的商品</div><button class="btn" onclick="load(true)">重新整理</button></div>'
