@@ -1,5 +1,7 @@
 # userscripts
 
+[![作者首頁](https://img.shields.io/badge/%E4%BD%9C%E8%80%85%E9%A6%96%E9%A0%81-jjptt1980.github.io-0A84FF)](https://jjptt1980.github.io/)
+
 JJptt1980 自己用的使用者腳本，所有裝置（Mac 篡改猴、Android Firefox／Edge 篡改猴、iPhone Userscripts）都從這裡自動更新。
 
 | 腳本 | 用途 | 安裝 |
