@@ -138,7 +138,8 @@ function render() {
       (x.p ? '<div class="p"><b>' + z + '</b> $' + x.p.toLocaleString() + ' <s>$' + (x.o || 0).toLocaleString() + '</s></div>' : '<div class="p">LINE 群分享的連結</div>') +
       '<div class="m">' + esc(whoName(x.who)) + '・' + hm(x.t * 1000) + '・搜「' + esc(x.kw) + '」</div>' + sc + '</div></a>' +
       // 12-18 使用者：喜歡的按「傳 LINE」就傳到 LINE 群，傳過的不再傳（Mac 那邊也會擋重複）
-      '<div class="bs"><button class="ln" data-k="' + esc(x.k) + '"' + (x.ln || lined[x.k] ? ' disabled>已傳' : '>傳 LINE') + '</button>' +
+      // 12-19 改進 6：LINE 群只收酷澎商品；蝦皮等其他連結按了一定被擋 → 不顯示按鈕
+      '<div class="bs">' + (/^\d+$|coupa\.ng|coupang\.com/.test(x.k) ? '<button class="ln" data-k="' + esc(x.k) + '"' + (x.ln || lined[x.k] ? ' disabled>已傳' : '>傳 LINE') + '</button>' : '') +
       '<button class="x" data-k="' + esc(x.k) + '">略過</button></div></div>';
   });
   $('list').innerHTML = html || (snap ? '<div class="empty"><div>還沒找到三折以下的商品</div><button class="btn" onclick="load(true)">重新整理</button></div>'
@@ -149,7 +150,7 @@ async function fetchHost(h) {
   if (!r.ok) throw new Error(r.status);
   const by = {};
   (await r.text()).split('\n').filter(Boolean).forEach(line => {
-    try { const m = JSON.parse(line); if (m.event !== 'message') return; const e = JSON.parse(m.message); if (e.t === 'kwq') { takeQ(e.ts, e.q); return; } if (e.t === 'health') { if (!health || e.ts > health.ts) health = e; return; } if (e.t !== 'snap') return;
+    try { const m = JSON.parse(line); if (m.event !== 'message') return; const e = JSON.parse(m.message); if (e.t === 'kwq') { takeQ(e.ts, e.q); return; } if (e.t === 'lnfail') { lnFail(e); return; } if (e.t === 'health') { if (!health || e.ts > health.ts) health = e; return; } if (e.t !== 'snap') return;
       (by[e.ts] = by[e.ts] || { c: e.c, parts: {} }).parts[e.i] = e.x; } catch (e) {}
   });
   const ts = Object.keys(by).map(Number).sort((a, b) => b - a).find(t => Object.keys(by[t].parts).length === by[t].c);
@@ -345,6 +346,15 @@ async function sendGone(x) {
   const res = await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).then(r => r.ok).catch(() => false)));
   if (!res.some(Boolean)) { delete removed[x.k]; ST.set('cpl_removed', removed); toast('沒刪成功，網路不通，等一下再試', false); }
   render();
+}
+// 12-19 改進 7：Mac 擋下手動傳 LINE 會回 {t:lnfail,k,why}：按鈕變回可按、跳出原因（每則只跳一次）
+const lnSeen = ST.get('cpl_lnfail', {});
+function lnFail(e) {
+  if (!e.k || lnSeen[e.k + e.ts]) return;
+  lnSeen[e.k + e.ts] = 1; ST.set('cpl_lnfail', lnSeen);
+  if (!lined[e.k] || lined[e.k] / 1000 > e.ts) return;
+  delete lined[e.k]; ST.set('cpl_lined', lined);
+  toast('沒傳出去：' + e.why, false); render();
 }
 let tt = 0;
 function toast(msg, undo) {
