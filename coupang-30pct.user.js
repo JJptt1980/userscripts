@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.13
+// @version      1.39.14
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -280,7 +280,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.13';
+  const VER = '1.39.14';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -959,6 +959,8 @@
   const cool = () => ls.get('cp30cool', null) || { n: 0, until: 0 };
   const coolHit = () => { const n = Math.min(cool().n + 1, 4), until = Date.now() + [10, 30, 60, 120][n - 1] * 60000; ls.set('cp30cool', { n, until }); return until; };
   const coolOk = () => { const n = cool().n; if (n) ls.set('cp30cool', { n: n - 1, until: 0 }); };
+  // 1.39.14（12-20 Lalo）：酷澎也會回「狀態 200、2388 字」的空白小頁（正常 75 萬字），以前當成網路不通、每分鐘試一次試了 320 次 → 一樣算被擋
+  const isBlocked = (status, len) => status === 403 || status === 429 || (status === 200 && len < 20000);
   const restMs = () => Math.round((60 + Math.random() * 120) * 1000) * (cool().n ? 4 : 1);
   let goingKw = '', goingT = 0;
   const goKeyword = kw => {
@@ -977,19 +979,20 @@
         if (tries === 1 || tries % 10 === 0) try { diagX('pre_fail', { why, tries }); } catch (e) {}
         toast('酷澎搜尋頁沒回應（' + why + '），留在這頁每分鐘再試');
         goingKw = '';
-        if (/^狀態 403/.test(why)) {
+        if (blocked) {
           const until = coolHit(); log('被擋，' + Math.round((until - Date.now()) / 60000) + ' 分鐘後再試「' + kw + '」（第 ' + tries + ' 次）');
           restGo(String(kw), until); update(); return;
         }
-        setTimeout(() => goKeyword(kw), 60000);
+        setTimeout(() => goKeyword(kw), tries < 10 ? 60000 : 10 * 60000);   // 1.39.14 連 10 次都連不上就改 10 分鐘一次
       };
       // 1.38.11：12-06 兩台換字時跳過去的搜尋頁卡了 2.5～3.5 小時（舊頁一關腳本就死了，18:30 兩台同一秒才開起來）。
       //          改成先在背景抓一次真正要去的搜尋頁（20 秒），回 200 而且有商品清單才跳；不然留在原頁每分鐘再試，並回報酷澎回了什麼
-      let why = '20 秒沒回應';
+      let why = '20 秒沒回應', blocked = false;
       setTimeout(() => { try { ac && ac.abort(); } catch (e) {} fin(false); }, 20000);
       fetch(searchUrl(String(kw)).split('#')[0], { cache: 'no-store', credentials: 'include', signal: ac ? ac.signal : undefined })
         .then(r => r.text().then(t => {
           const ok = r.status === 200 && (/\/vp\/products\/|productList|search-product|ProductUnit/.test(t) || t.length > 100000);   // Mac 實測：正常搜尋頁 75 萬字、有 productList／ProductUnit
+          if (!ok) blocked = isBlocked(r.status, t.length);
           if (!ok) why = '狀態 ' + r.status + '、' + t.length + ' 字、標題「' + ((t.match(/<title[^>]*>([^<]{0,40})/i) || [])[1] || '').trim() + '」';
           fin(ok);
         }), e => { why = '連線失敗 ' + String(e && e.name || e).slice(0, 30); fin(false); });
