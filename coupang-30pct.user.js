@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.12
+// @version      1.39.13
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -280,7 +280,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.12';
+  const VER = '1.39.13';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -1662,11 +1662,18 @@
   // 1.37.2 心跳：每 5 分鐘送一筆 {t:'hb'} 給統一發送者（notifier），某台 15 分鐘沒動靜它會發 Telegram 說是哪台停了。
   // 送到雙主機、不進待送清單（晚到的心跳沒意義）。同一台多個分頁只有一個在送（看 localStorage 的時間）
   const hbState = () => restUntil > Date.now() || (nextAt && cool().until > Date.now()) ? '被擋，休息中' : ss.get('cp30auto') ? '翻頁中' : nextAt ? '換字休息' : ss.get('cp30chain') ? '接著搜（等待）' : '停止';
+  // 1.39.13（12-20 查 Lalo 被擋）：心跳附上這頁有沒有登入（1 登入、0 沒登入、-1 看不出來）、商品數、有沒有下一頁；只看按鈕，不讀帳號
+  const loginState = () => {
+    try {
+      const has = (re, sel) => !!document.querySelector(sel) || [...document.querySelectorAll('a, button')].some(e => re.test(e.textContent.trim()));
+      return has(/^登出$/, 'a[href*="logout"]') ? 1 : has(/^(登入|登入\/註冊)$/, 'a[href*="login"]') ? 0 : -1;
+    } catch (e) { return -1; }
+  };
   const beatHb = () => {
     if (!syncOn) return;
     const last = ls.get('cp30hbAt', 0); if (Date.now() - last < 4.5 * 60000) return;
     ls.set('cp30hbAt', Date.now());
-    const body = JSON.stringify({ t: 'hb', d: DEV, m: MODEL, v: VER, lv: (document.documentElement.dataset.cp30lvs || LV), state: hbState(), fr: window.__cp30framed ? 1 : 0, kw: Q || nextKw || '', id: DEV + '-hb-' + Date.now().toString(36) });
+    const body = JSON.stringify({ t: 'hb', d: DEV, m: MODEL, v: VER, lv: (document.documentElement.dataset.cp30lvs || LV), state: hbState(), fr: window.__cp30framed ? 1 : 0, kw: Q || nextKw || '', li: loginState(), pc: document.querySelectorAll('a[href*="/products/"]').length, nx: nextLink() ? 1 : 0, id: DEV + '-hb-' + Date.now().toString(36) });
     HOSTS.forEach(h => post(h + '/' + SYNC, body, () => {}));
   };
   setTimeout(beatHb, 5000); setInterval(beatHb, 60000);
