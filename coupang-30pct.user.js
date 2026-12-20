@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.11
+// @version      1.39.12
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -280,7 +280,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.11';
+  const VER = '1.39.12';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -954,6 +954,12 @@
     if (cfg.rocket) u.searchParams.set('filterType', 'rocket');
     return u.href + '#cp30auto';
   };
+  // 1.39.12（12-20 Lalo 一直被擋）：被擋（403）就休 10、30、60、120 分鐘，記在本機，重新整理、換字都不歸零；
+  //         搜完一個字才降一級，還沒降到 0 之前換字休息拉長 4 倍。以前成功開一頁就歸零、照原速度再搜，馬上又被擋。
+  const cool = () => ls.get('cp30cool', null) || { n: 0, until: 0 };
+  const coolHit = () => { const n = Math.min(cool().n + 1, 4), until = Date.now() + [10, 30, 60, 120][n - 1] * 60000; ls.set('cp30cool', { n, until }); return until; };
+  const coolOk = () => { const n = cool().n; if (n) ls.set('cp30cool', { n: n - 1, until: 0 }); };
+  const restMs = () => Math.round((60 + Math.random() * 120) * 1000) * (cool().n ? 4 : 1);
   let goingKw = '', goingT = 0;
   const goKeyword = kw => {
     if (goingKw === kw && Date.now() - goingT < 10000) return;   // 1.38.3：同一個字 10 秒內只走一次（以前「我來搜」會送兩則）
@@ -970,10 +976,12 @@
         if (tries === 1) log('酷澎搜尋頁沒正常回應（' + why + '），先留在這頁，每分鐘再試「' + kw + '」');
         if (tries === 1 || tries % 10 === 0) try { diagX('pre_fail', { why, tries }); } catch (e) {}
         toast('酷澎搜尋頁沒回應（' + why + '），留在這頁每分鐘再試');
-        // 1.39.9：酷澎回 403（被擋）時越等越久再試：1、5、10 分鐘，之後每 30 分鐘；其他狀況照舊每分鐘（12-18 19:13 起兩台每分鐘試一次被擋一個多小時）
-        const wait = /^狀態 403/.test(why) ? [1, 5, 10][tries - 1] || 30 : 1;
-        if (wait > 1) log('被擋，' + wait + ' 分鐘後再試「' + kw + '」（第 ' + tries + ' 次）');
-        goingKw = ''; setTimeout(() => goKeyword(kw), wait * 60000);
+        goingKw = '';
+        if (/^狀態 403/.test(why)) {
+          const until = coolHit(); log('被擋，' + Math.round((until - Date.now()) / 60000) + ' 分鐘後再試「' + kw + '」（第 ' + tries + ' 次）');
+          restGo(String(kw), until); update(); return;
+        }
+        setTimeout(() => goKeyword(kw), 60000);
       };
       // 1.38.11：12-06 兩台換字時跳過去的搜尋頁卡了 2.5～3.5 小時（舊頁一關腳本就死了，18:30 兩台同一秒才開起來）。
       //          改成先在背景抓一次真正要去的搜尋頁（20 秒），回 200 而且有商品清單才跳；不然留在原頁每分鐘再試，並回報酷澎回了什麼
@@ -1013,6 +1021,7 @@
     try { setTimeout(() => diag('stop'), 0); } catch (e) {}
     ss.set('cp30auto', null); ss.set('cp30count', null); ss.set('cp30sorts', null); ss.set('cp30block', null); restUntil = 0;
     if (natural && Q && kwList().includes(Q)) markDone(Q);
+    if (natural && !/被擋/.test(m)) coolOk();
     if (!natural) { ss.set('cp30chain', null); ls.set('cp30alive', null); }   // 按停止、被擋：接著搜也一起停
     const rest = queue();
     // 1.34.5：不管是怎麼開始搜的，一個字正常翻完就自動接下一個字（使用者：跑一跑就停了），按停止才停
@@ -1020,20 +1029,20 @@
       ss.set('cp30chain', '1');
       maybeRelax();
       const kw = pickNext(Q);
-      if (kw) { toast(m + '，休息一下再自動搜「' + kw + '」'); restGo(kw, Date.now() + Math.round((60 + Math.random() * 120) * 1000)); return; }
+      if (kw) { toast(m + '，休息一下再自動搜「' + kw + '」'); restGo(kw, Date.now() + restMs()); return; }
     }
     if (natural) while (rest.length && doneToday(rest[0])) rest.shift();
     if (natural && rest.length) {   // 換下一個字前休息 1～3 分鐘（亂數），請求不要太密
       const kw = rest.shift(); setQueue(rest);
       toast(m + '，休息一下再搜「' + kw + '」');
-      restGo(kw, Date.now() + Math.round((60 + Math.random() * 120) * 1000));
+      restGo(kw, Date.now() + restMs());
       return;
     }
     restDone(rest, natural, m);
   };
   // 換字前休息：記在分頁暫存（cp30next），iPhone 把分頁重新載入後也會接著等、接著搜（1.31.0）
   const restGo = (kw, at) => {
-      clearTimeout(nextT);
+      clearTimeout(nextT); at = Math.max(at, cool().until || 0);   // 1.39.12 被擋的休息時間還沒到，誰來排都一樣等
       nextKw = kw; nextAt = at; ss.set('cp30next', JSON.stringify({ kw, at }));
       let polled = 0;
       const go = () => {
@@ -1133,6 +1142,13 @@
         addFound(); update();
         if (panelKind() === 'list') { runAuto(); return; }   // 清單開著就先不翻，讓人慢慢看；關掉後下一輪接著翻
         const products = document.querySelectorAll('a[href*="/products/"]').length;
+        if (products === 0 && /Access Denied/i.test(document.title + ' ' + ((document.body && document.body.innerText) || '').slice(0, 300))) {   // 1.39.12 確定是被擋的頁：不再每 5 分鐘重新整理
+          const until = coolHit(); pageDue = 0;
+          log('酷澎擋住這頁，休息 ' + Math.round((until - Date.now()) / 60000) + ' 分鐘再搜');
+          try { diagX('blocked', { n: cool().n }); } catch (e) {}
+          ['cp30auto', 'cp30count', 'cp30sorts', 'cp30block'].forEach(k => ss.set(k, null));
+          ss.set('cp30chain', '1'); restGo(Q, until); update(); return;
+        }
         if (products === 0) {   // 可能被擋：休息 5 分鐘後重新整理再試，試 2 次還是沒有就跳過這個商品
           const tries = +ss.get('cp30block') || 0;
           if (tries >= 2) { stopAuto('一直沒有商品，可能被擋，跳過', true); return; }
@@ -1645,7 +1661,7 @@
   }, true);
   // 1.37.2 心跳：每 5 分鐘送一筆 {t:'hb'} 給統一發送者（notifier），某台 15 分鐘沒動靜它會發 Telegram 說是哪台停了。
   // 送到雙主機、不進待送清單（晚到的心跳沒意義）。同一台多個分頁只有一個在送（看 localStorage 的時間）
-  const hbState = () => restUntil > Date.now() ? '被擋，休息中' : ss.get('cp30auto') ? '翻頁中' : nextAt ? '換字休息' : ss.get('cp30chain') ? '接著搜（等待）' : '停止';
+  const hbState = () => restUntil > Date.now() || (nextAt && cool().until > Date.now()) ? '被擋，休息中' : ss.get('cp30auto') ? '翻頁中' : nextAt ? '換字休息' : ss.get('cp30chain') ? '接著搜（等待）' : '停止';
   const beatHb = () => {
     if (!syncOn) return;
     const last = ls.get('cp30hbAt', 0); if (Date.now() - last < 4.5 * 60000) return;
