@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.14
+// @version      1.39.15
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -280,7 +280,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.14';
+  const VER = '1.39.15';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -961,7 +961,8 @@
   const coolOk = () => { const n = cool().n; if (n) ls.set('cp30cool', { n: n - 1, until: 0 }); };
   // 1.39.14（12-20 Lalo）：酷澎也會回「狀態 200、2388 字」的空白小頁（正常 75 萬字），以前當成網路不通、每分鐘試一次試了 320 次 → 一樣算被擋
   const isBlocked = (status, len) => status === 403 || status === 429 || (status === 200 && len < 20000);
-  const restMs = () => Math.round((60 + Math.random() * 120) * 1000) * (cool().n ? 4 : 1);
+  // 1.39.15（12-22 使用者「我需要提升穩定度」）：沒登入的那台（Lalo）12 小時被擋 75%、有登入的 iPhone kim 只有 4% → 沒登入時換字休息再拉長 3 倍
+  const restMs = () => Math.round((60 + Math.random() * 120) * 1000) * (cool().n ? 4 : 1) * (loginState() === 0 ? 3 : 1);
   let goingKw = '', goingT = 0;
   const goKeyword = kw => {
     if (goingKw === kw && Date.now() - goingT < 10000) return;   // 1.38.3：同一個字 10 秒內只走一次（以前「我來搜」會送兩則）
