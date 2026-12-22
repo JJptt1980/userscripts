@@ -15,7 +15,7 @@ const ITEMS = [
   { k: 'https://s.shopee.tw/x', name: '蝦皮 <b>怪字</b> "引號"', kw: '', who: '', t: now - 10, ln: 1 },
 ];
 
-function run(src, items) {
+function run(src, items, extra) {
   const els = {};
   const el = id => els[id] || (els[id] = { id, innerHTML: '', textContent: '', className: '', hidden: false, value: '', style: {}, dataset: {},
     addEventListener() {}, querySelectorAll: () => [], closest: () => null, focus() {}, open: false });
@@ -30,15 +30,16 @@ function run(src, items) {
     scrollY: 0, innerHeight: 800,
   };
   ctx.window = ctx;
+  Object.assign(ctx, extra || {});
   vm.createContext(ctx);
   vm.runInContext(src, ctx, { filename: 'coupang-list/index.html' });
-  return { list: el('list').innerHTML, info: el('itxt').textContent };
+  return { list: () => el('list').innerHTML, info: () => el('itxt').textContent, get: () => ({ list: el('list').innerHTML, info: el('itxt').textContent }) };
 }
 
 let fail = 0;
 const check = (ok, msg) => { console.log((ok ? '✅ ' : '❌ ') + msg); if (!ok) fail++; };
 
-const a = run(code, ITEMS);
+const a = run(code, ITEMS).get();
 const cards = (a.list.match(/<div class="c">/g) || []).length;
 check(cards === ITEMS.length, `每一樣都畫成卡片（${cards}/${ITEMS.length}）`);
 check(!a.list.includes('顯示不完整') && !a.info.includes('⚠️'), '沒有任何一樣出錯');
@@ -48,10 +49,19 @@ check(a.list.includes('3.0 折') && a.list.includes('原圖'), '酷澎折數、�
 check(!a.list.includes('<b>怪字</b>'), '商品名稱裡的 HTML 有被擋掉');
 
 const broken = code.replace('function card(x) {', "function card(x) { if (x.boom) throw new Error('boom');");
-const b = run(broken, [...ITEMS, { k: 'https://x/boom', name: '壞掉的一樣', boom: 1, t: now }]);
+const b = run(broken, [...ITEMS, { k: 'https://x/boom', name: '壞掉的一樣', boom: 1, t: now }]).get();
 check((b.list.match(/<div class="c">/g) || []).length === ITEMS.length + 1, '弄壞一樣：其他照常顯示');
 check(b.list.includes('壞掉的一樣') && b.list.includes('顯示不完整'), '弄壞一樣：那一樣換成簡單一行、還能略過');
 check(b.info.includes('⚠️'), '弄壞一樣：上面寫出錯了');
 
-console.log(fail ? `\n${fail} 項沒過` : '\n全部通過');
-process.exit(fail ? 1 : 0);
+// 12-22 Mac 版 App：清單跟本機拿（舊快取 5 樣、本機只剩 1 樣 → 畫面要是 1 樣），略過要交給本機刪
+(async () => {
+  const asked = [];
+  const cplmac = { postMessage: async m => { asked.push(m); return m.op === 'list' ? JSON.stringify({ items: [ITEMS[0]] }) : '{"ok":true}'; } };
+  const c = run(code, ITEMS, { webkit: { messageHandlers: { cplmac } } });
+  for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r));
+  const n = (c.list().match(/<div class="c">/g) || []).length;
+  check(n === 1 && asked.some(m => m.op === 'list'), `Mac 版：畫面跟本機清單一樣（${n} 樣）`);
+  console.log(fail ? `\n${fail} 項沒過` : '\n全部通過');
+  process.exit(fail ? 1 : 0);
+})();
