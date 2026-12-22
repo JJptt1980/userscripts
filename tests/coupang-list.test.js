@@ -3,7 +3,8 @@
 // 每一樣都要畫成卡片、不能出現「顯示不完整」；再故意弄壞一樣，確認其他照常、上面會寫出錯。
 // 執行：node tests/coupang-list.test.js（git pre-commit 會自動跑）
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const html = fs.readFileSync(path.join(__dirname, '..', 'coupang-list', 'index.html'), 'utf8');
+// PAGE=檔案：測別的版本（例如 GitHub 上線中的那份）；GUARD=1：只測「每一樣都畫得出來」（上線巡邏用，舊版沒有 card() 也能測）
+const html = fs.readFileSync(process.env.PAGE || path.join(__dirname, '..', 'coupang-list', 'index.html'), 'utf8');
 const code = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
 
 const now = Date.now() / 1000;
@@ -43,6 +44,7 @@ const a = run(code, ITEMS).get();
 const cards = (a.list.match(/<div class="c">/g) || []).length;
 check(cards === ITEMS.length, `每一樣都畫成卡片（${cards}/${ITEMS.length}）`);
 check(!a.list.includes('顯示不完整') && !a.info.includes('⚠️'), '沒有任何一樣出錯');
+if (process.env.GUARD) { console.log(fail ? `\n${fail} 項沒過` : '\n全部通過'); process.exit(fail ? 1 : 0); }
 check(a.list.includes('PTT Steam 板限免'), 'PTT 限免寫「PTT Steam 板限免」');
 check(a.list.includes('LINE 群分享的連結') && a.list.includes('建議價 $168'), 'LINE 社群連結和建議價有顯示');
 check(a.list.includes('3.0 折') && a.list.includes('原圖'), '酷澎折數、原圖按鈕有顯示');
