@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.15
+// @version      1.39.16
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -280,7 +280,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.15';
+  const VER = '1.39.16';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -1677,7 +1677,7 @@
     if (!syncOn) return;
     const last = ls.get('cp30hbAt', 0); if (Date.now() - last < 4.5 * 60000) return;
     ls.set('cp30hbAt', Date.now());
-    const body = JSON.stringify({ t: 'hb', d: DEV, m: MODEL, v: VER, lv: (document.documentElement.dataset.cp30lvs || LV), state: hbState(), fr: window.__cp30framed ? 1 : 0, kw: Q || nextKw || '', li: loginState(), pc: document.querySelectorAll('a[href*="/products/"]').length, nx: nextLink() ? 1 : 0, id: DEV + '-hb-' + Date.now().toString(36) });
+    const body = JSON.stringify({ t: 'hb', d: DEV, m: MODEL, v: VER, lv: (document.documentElement.dataset.cp30lvs || LV), state: hbState(), fr: window.__cp30framed ? 1 : 0, kw: Q || nextKw || '', li: loginState(), pc: document.querySelectorAll('a[href*="/products/"]').length, pk: document.querySelectorAll('a[data-cp30]').length, nx: nextLink() ? 1 : 0, id: DEV + '-hb-' + Date.now().toString(36) });
     HOSTS.forEach(h => post(h + '/' + SYNC, body, () => {}));
   };
   setTimeout(beatHb, 5000); setInterval(beatHb, 60000);
@@ -1872,5 +1872,21 @@
     document.addEventListener('visibilitychange', sync);
     setInterval(sync, 2000); sync();
   }
-  } catch (e) { EARLY('crash', e && (e.stack || e)); throw e; }
+  } catch (e) {
+    EARLY('crash', e && (e.stack || e));
+    // 1.39.16（12-22 演練「腳本改壞」）：一啟動就當掉時，平常的「檢查新版」也跟著死，GitHub 上退回好的版本手機也不會換。
+    //   這裡每 5 分鐘自己抓一次，跟現在這份不一樣就存起來、重新整理換上。
+    try {
+      if (window.__cp30loader) {
+        const mine = localStorage.getItem('cp30code');
+        setInterval(() => fetch('https://raw.githubusercontent.com/JJptt1980/userscripts/main/coupang-30pct.user.js?r=' + Date.now(), { cache: 'no-store' })
+          .then(r => r.ok ? r.text() : '').then(c => {
+            if (!c.includes('==UserScript==') || c === mine) return;
+            localStorage.setItem('cp30code', c); localStorage.setItem('cp30newcode', c);
+            (window.__cp30framed ? window.top : window).location.reload();
+          }).catch(() => {}), 5 * 60000);
+      }
+    } catch (er) {}
+    throw e;
+  }
 })();
