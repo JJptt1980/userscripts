@@ -117,6 +117,32 @@ let names = ST.get('cpl_names', {});   // 裝置代號 → 名字（從心跳學
 const whoName = w => /^(phone|pc|app)-/.test(String(w)) ? (names[w] || '其他裝置') : String(w || '');
 const ago = t => { const m = Math.round((Date.now() / 1000 - t) / 60); return !t ? '還沒有' : m < 1 ? '剛剛' : m < 60 ? m + ' 分鐘前' : Math.round(m / 60) + ' 小時前'; };
 const dayLabel = t => { const d = new Date(t * 1000), n = new Date(); const diff = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); return diff === 0 ? '今天' : diff === 1 ? '昨天' : (d.getMonth() + 1) + '/' + d.getDate(); };
+function card(x) {
+    const z = x.p && x.o ? (x.p / x.o * 10).toFixed(1) + ' 折' : '';
+    const sc = x.score == null ? '' : '<span class="b ' + (x.score >= 4 ? 'hot' : x.score === 3 ? 'mid' : 'low') + '">轉賣 ' + x.score + ' 分' + (x.score >= 4 && !x.ln ? '・已傳 LINE' : '') + '</span>';
+    return '<div class="c"><a href="' + (/^https?:/.test(x.k) ? esc(x.k) : 'https://www.tw.coupang.com/vp/products/' + encodeURIComponent(x.k)) + '">' +
+      (x.img ? '<img src="' + esc(x.img) + '" loading="lazy" alt="" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'ni\'}))">' : '<div class="ni"></div>') + '<div class="t"><div class="n">' + esc(x.name) + '</div>' +
+      (x.p ? '<div class="p"><b>' + z + '</b> $' + x.p.toLocaleString() + ' <s>$' + (x.o || 0).toLocaleString() + '</s></div>' : '<div class="p">' + (x.kw === 'Steam 限免' ? 'PTT Steam 板限免，點開看怎麼領' : 'LINE 群分享的連結') + '</div>') +   // 12-21 PTT Steam 限免也進清單
+      // 12-19 使用者：社群版主截圖上的價格（建議價）要看得到，不然點進去酷澎價格常跳，不知道多少錢可以買
+      (x.tip || x.note ? '<div class="tip">建議價 ' + esc([x.tip, x.note].filter(Boolean).join('　')) + '</div>' : '') +
+      '<div class="m">' + esc(whoName(x.who)) + '・' + hm(x.t * 1000) + '・搜「' + esc(x.kw) + '」</div>' + sc + '</div></a>' +
+      // 12-18 使用者：喜歡的按「傳 LINE」就傳到 LINE 群，傳過的不再傳（Mac 那邊也會擋重複）
+      // 12-19 使用者更正：社群的蝦皮等非酷澎連結也要能傳 LINE → 每樣都有按鈕
+      '<div class="bs"><button class="ln" data-k="' + esc(x.k) + '"' + (x.ln || lined[x.k] ? ' disabled>已傳' : '>傳 LINE') + '</button>' +
+      (x.pimg && x.pe * 1000 > Date.now() ? '<button class="x pi" data-u="' + esc(x.pimg) + '">原圖</button>' : '') +
+      '<button class="x" data-k="' + esc(x.k) + '">略過</button></div></div>';
+}
+// 12-22：畫面出錯不再安靜停住——寫在上面一行，並回報到診斷頻道（同一種錯一小時一次）讓 Mac 那邊看得到
+function renderErr(msg) {
+  try { $('itxt').textContent = '⚠️ ' + msg; $('info').className = 'bad'; } catch (e) {}
+  try {
+    const k = 'cpl_err_' + msg.slice(0, 40), last = ST.get(k, 0);
+    if (Date.now() - last < 36e5) return;
+    ST.set(k, Date.now());
+    fetch('https://ntfy.adminforge.de/cp30diag-20eab1aa4e0b6f99', { method: 'POST', body: JSON.stringify({ d: DEV, ev: 'list_error', msg, ua: navigator.userAgent.slice(0, 60) }) }).catch(() => {});
+  } catch (e) {}
+}
+addEventListener('error', e => renderErr('畫面出錯：' + String(e.message || e).slice(0, 80)));
 function render() {
   if (!T) { $('list').innerHTML = '<p class="empty">請用 Mac 傳給你的連結打開一次（網址最後面有 #t=…），之後就會記住。</p>'; return; }
   const items = (snap ? snap.items : []).filter(x => !removed[x.k] && !(pending && pending.k === x.k));
@@ -130,22 +156,21 @@ function render() {
       ((failed || age > 15) && items.length ? ' <button onclick="load(true)">重新整理</button>' : '');
   } else $('itxt').textContent = failed ? '資料來源暫時連不上，還沒有任何資料' : '';
   let html = '', last = '';
+  // 12-22 使用者：「收到錯誤的連結就卡住，清單卡住…希望能自動修復」（其實是 12-21 改壞一行，每畫一樣都出錯）。
+  // 改成一樣一樣畫：哪一樣畫不出來就換成簡單的一行（還是能點、能略過），其他照常；出錯會寫在上面並回報
+  const bad = [];
   items.forEach(x => {
-    const lab = dayLabel(x.t); if (lab !== last) { html += '<h2>' + lab + '</h2>'; last = lab; }
-    const z = x.p && x.o ? (x.p / x.o * 10).toFixed(1) + ' 折' : '';
-    const sc = x.score == null ? '' : '<span class="b ' + (x.score >= 4 ? 'hot' : x.score === 3 ? 'mid' : 'low') + '">轉賣 ' + x.score + ' 分' + (x.score >= 4 && !x.ln ? '・已傳 LINE' : '') + '</span>';
-    html += '<div class="c"><a href="' + (/^https?:/.test(x.k) ? esc(x.k) : 'https://www.tw.coupang.com/vp/products/' + encodeURIComponent(x.k)) + '">' +
-      (x.img ? '<img src="' + esc(x.img) + '" loading="lazy" alt="" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'ni\'}))">' : '<div class="ni"></div>') + '<div class="t"><div class="n">' + esc(x.name) + '</div>' +
-      (x.p ? '<div class="p"><b>' + z + '</b> $' + x.p.toLocaleString() + ' <s>$' + (x.o || 0).toLocaleString() + '</s></div>' : '<div class="p">LINE 群分享的連結</div>') +
-      // 12-19 使用者：社群版主截圖上的價格（建議價）要看得到，不然點進去酷澎價格常跳，不知道多少錢可以買
-      (x.tip || x.note ? '<div class="tip">建議價 ' + esc([x.tip, x.note].filter(Boolean).join('　')) + '</div>' : '') +
-      '<div class="m">' + esc(whoName(x.who)) + '・' + hm(x.t * 1000) + '・搜「' + esc(x.kw) + '」</div>' + sc + '</div></a>' +
-      // 12-18 使用者：喜歡的按「傳 LINE」就傳到 LINE 群，傳過的不再傳（Mac 那邊也會擋重複）
-      // 12-19 使用者更正：社群的蝦皮等非酷澎連結也要能傳 LINE → 每樣都有按鈕
-      '<div class="bs"><button class="ln" data-k="' + esc(x.k) + '"' + (x.ln || lined[x.k] ? ' disabled>已傳' : '>傳 LINE') + '</button>' +
-      (x.pimg && x.pe * 1000 > Date.now() ? '<button class="x pi" data-u="' + esc(x.pimg) + '">原圖</button>' : '') +
-      '<button class="x" data-k="' + esc(x.k) + '">略過</button></div></div>';
+    let lab = '';
+    try { lab = dayLabel(x.t); } catch (e) {}
+    if (lab !== last) { html += '<h2>' + lab + '</h2>'; last = lab; }
+    try { html += card(x); }
+    catch (e) {
+      bad.push(String(e && e.message || e).slice(0, 80));
+      html += '<div class="c"><a href="' + esc(/^https?:/.test(String(x.k)) ? x.k : '#') + '"><div class="ni"></div><div class="t"><div class="n">' + esc(x.name || x.k) + '</div><div class="p">這一樣顯示不完整</div></div></a>' +
+        '<div class="bs"><button class="x" data-k="' + esc(x.k) + '">略過</button></div></div>';
+    }
   });
+  if (bad.length) renderErr('有 ' + bad.length + ' 樣顯示不完整（' + bad[0] + '）');
   $('list').innerHTML = html || (snap ? '<div class="empty"><div>還沒找到三折以下的商品</div><button class="btn" onclick="load(true)">重新整理</button></div>'
     : failed ? '' : '<div class="sk"></div><div class="sk"></div><div class="sk"></div>');
 }

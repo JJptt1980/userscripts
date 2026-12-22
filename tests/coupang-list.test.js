@@ -1,0 +1,57 @@
+// 12-22：清單網頁上線前先實際「畫」一次。12-21 改壞一行（+ 被蓋進註解），語法檢查照過，清單一有東西畫面就停住。
+// 用假的瀏覽器環境跑 coupang-list/index.html 的程式，餵各種商品（酷澎、LINE 社群、PTT 限免、沒圖、沒價格、有建議價），
+// 每一樣都要畫成卡片、不能出現「顯示不完整」；再故意弄壞一樣，確認其他照常、上面會寫出錯。
+// 執行：node tests/coupang-list.test.js（git pre-commit 會自動跑）
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const html = fs.readFileSync(path.join(__dirname, '..', 'coupang-list', 'index.html'), 'utf8');
+const code = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
+
+const now = Date.now() / 1000;
+const ITEMS = [
+  { k: 'https://www.tw.coupang.com/vp/products/123', name: '酷澎商品', p: 300, o: 1000, img: 'https://x/a.jpg', kw: '耳機', who: 'mac', t: now - 60, score: 4 },
+  { k: '456', name: '只有編號的商品', p: 99, o: 500, kw: 'SSD', who: 'phone-59wnpb', t: now - 3600 },
+  { k: 'https://coupa.ng/abc', name: 'LINE 社群分享', kw: 'LINE 群', who: 'LINE 群', t: now - 90000, tip: '$168', note: '7元/罐', pimg: 'https://x/p.jpg', pe: now + 3600 },
+  { k: 'https://www.ptt.cc/bbs/Steam/M.1.A.1.html', name: '[限免] 遊戲 (Epic)', kw: 'Steam 限免', who: 'PTT Steam', t: now - 200, p: null, o: null },
+  { k: 'https://s.shopee.tw/x', name: '蝦皮 <b>怪字</b> "引號"', kw: '', who: '', t: now - 10, ln: 1 },
+];
+
+function run(src, items) {
+  const els = {};
+  const el = id => els[id] || (els[id] = { id, innerHTML: '', textContent: '', className: '', hidden: false, value: '', style: {}, dataset: {},
+    addEventListener() {}, querySelectorAll: () => [], closest: () => null, focus() {}, open: false });
+  const store = { cpl_t: JSON.stringify('testtopic12345'), cpl_snap: JSON.stringify({ ts: Math.round(now), items }) };
+  const ctx = {
+    console, Date, Math, JSON, String, Number, Object, Array, RegExp, Promise, Set, Map, encodeURIComponent, parseInt, isNaN,
+    location: { hash: '', href: 'https://jjptt1980.github.io/userscripts/coupang-list/', search: '' },
+    localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+    document: { getElementById: el, querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, hidden: false, createElement: () => el('x' + Math.random()) },
+    navigator: { userAgent: 'test' }, fetch: () => Promise.reject(new Error('離線測試')),
+    setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, addEventListener() {}, matchMedia: () => ({ matches: false }),
+    scrollY: 0, innerHeight: 800,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(src, ctx, { filename: 'coupang-list/index.html' });
+  return { list: el('list').innerHTML, info: el('itxt').textContent };
+}
+
+let fail = 0;
+const check = (ok, msg) => { console.log((ok ? '✅ ' : '❌ ') + msg); if (!ok) fail++; };
+
+const a = run(code, ITEMS);
+const cards = (a.list.match(/<div class="c">/g) || []).length;
+check(cards === ITEMS.length, `每一樣都畫成卡片（${cards}/${ITEMS.length}）`);
+check(!a.list.includes('顯示不完整') && !a.info.includes('⚠️'), '沒有任何一樣出錯');
+check(a.list.includes('PTT Steam 板限免'), 'PTT 限免寫「PTT Steam 板限免」');
+check(a.list.includes('LINE 群分享的連結') && a.list.includes('建議價 $168'), 'LINE 社群連結和建議價有顯示');
+check(a.list.includes('3.0 折') && a.list.includes('原圖'), '酷澎折數、原圖按鈕有顯示');
+check(!a.list.includes('<b>怪字</b>'), '商品名稱裡的 HTML 有被擋掉');
+
+const broken = code.replace('function card(x) {', "function card(x) { if (x.boom) throw new Error('boom');");
+const b = run(broken, [...ITEMS, { k: 'https://x/boom', name: '壞掉的一樣', boom: 1, t: now }]);
+check((b.list.match(/<div class="c">/g) || []).length === ITEMS.length + 1, '弄壞一樣：其他照常顯示');
+check(b.list.includes('壞掉的一樣') && b.list.includes('顯示不完整'), '弄壞一樣：那一樣換成簡單一行、還能略過');
+check(b.info.includes('⚠️'), '弄壞一樣：上面寫出錯了');
+
+console.log(fail ? `\n${fail} 項沒過` : '\n全部通過');
+process.exit(fail ? 1 : 0);
