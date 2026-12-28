@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.40.1
+// @version      1.40.2
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -28,17 +28,17 @@
   //         所有字今天都搜過後，兩台算出同一個「最久沒搜」的字：改成從最久沒搜的前 3 個裡依裝置代號挑；休息完一律重挑一次。
   // 1.38.8：休息時畫面寫的「後搜『XXX』」每秒照最新同步重挑，寫的就是等一下真的要搜的字（1.38.7 拿掉字，使用者要直接寫）。
   if (window.top !== window.self && !window.__cp30framed) return;
-  const TVER = '1.40.1';   // 要跟下面的 VER 一樣（測試會查）
+  const TVER = '1.40.2';   // 要跟下面的 VER 一樣（測試會查）
   // ================= 雙向溝通（12-28 使用者：「你都要有个双向沟通的机制」「要有两个备援」）=================
   // 家裡問：{t:'ask', d, p:'{t,d,n:編號,c:指令,ts,exp,r:只走哪幾條}', s:簽章}；手機答：{t:'ans', d, p:'{…同一個編號 n…}', s}。
-  // 只收四種指令：status 現在回報、reload 重新載入、config 重拿設定、update 檢查更新。不收程式碼；簽章（HMAC-SHA256）不對就不理。
+  // 只收六種指令：status 現在回報、reload 重新載入、config 重拿設定、update 檢查更新、hold 停住（帶 until）、go 接著翻。不收程式碼；簽章（HMAC-SHA256）不對就不理。
   // 三條路同時收、同時答，用編號去重複：家裡 NAS、adminforge、hostux（12-28 實測 envs.net 頻道數滿了不收、ntfy.sh 擋我們；12-29 mzte 讀 12 次有 8 次回 500，換掉）。
   // 金鑰只放家裡 NAS（cp30/lalo.json、kim.json），手機在家時自己拿，不在這份程式裡。公開站只看得到狀態、版本、編號，不含搜尋字。
   // 框架模式由最外層收（翻頁不會斷、框裡卡死也答得出來）；一支手機只有一個分頁在答（cp30talkLead）。
   // 家裡的指令：~/.claude/tools/iphone-ask
   const TALK = (() => {
     const NAS = 'http://192.168.1.200:2586', PUB = ['https://ntfy.adminforge.de', 'https://ntfy.hostux.net'], ALL = [NAS, ...PUB];
-    const CMDS = ['status', 'reload', 'config', 'update'];
+    const CMDS = ['status', 'reload', 'config', 'update', 'hold', 'go'];
     const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
     const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
     const note = m => { const l = get('cp30log', []); l.push([Date.now(), '家裡：' + m]); set('cp30log', l.slice(-200)); };
@@ -93,7 +93,7 @@
       const answer = async (a, ph, x) => {
         const s = get('cp30st', {}), now = Date.now();
         const p = JSON.stringify({ t: 'ans', d: cfg.dev, n: a.n, c: a.c, ph, ts: now, v: s.v || TVER, tv: TVER, st: s.st || '還沒跑起來', age: s.t ? Math.round((now - s.t) / 1000) : -1,
-          okAt: get('cp30okAt', 0), er: get('cp30err', null), vis: document.visibilityState, via: a.via, ...x });
+          okAt: get('cp30okAt', 0), nx: s.nx || 0, pl: s.pl || 0, er: get('cp30err', null), vis: document.visibilityState, via: a.via, ...x });
         const hs = Array.isArray(a.r) && a.r.length ? ALL.filter((h, i) => a.r.includes(i)) : ALL;
         const u = {}; hs.forEach(h => { u[h] = url(h); });
         const body = JSON.stringify({ t: 'ans', d: cfg.dev, id: cfg.dev + '-ans-' + a.n + '-' + ph, p, s: await mac(cfg.key, p) });
@@ -113,6 +113,14 @@
         note('收到指令 ' + a.c + '（' + a.n + '）');
         if (a.c === 'status') return answer(a, 'done', { ok: 1 });
         if (a.c === 'reload') { await answer(a, 'got', { ok: 1 }); return reload(a, '重新載入好了'); }
+        if (a.c === 'hold' || a.c === 'go') {   // 1.40.2（12-29）：停住／接著翻。比家裡下指令的時間，較舊的不能蓋過較新的
+          if (a.ts <= get('cp30holdAt', 0)) return answer(a, 'done', { ok: 0, msg: '已經有較新的停住或接著翻，這則不做' });
+          const until = a.c === 'go' ? 0 : +a.until;
+          if (a.c === 'hold' && !(until > Date.now() && until <= a.ts + 6 * 3600000)) return answer(a, 'done', { ok: 0, msg: '停住的時間不對' });
+          set('cp30holdAt', a.ts); set('cp30hold', until);
+          upd(z => { z.pend.push({ n: a.n, c: a.c, r: a.r, via: a.via, until, at: a.ts, t: Date.now() }); });   // 等搜尋程式說真的停了、動了才回答
+          return finish(Date.now());
+        }
         if (a.c === 'config') {
           const j = await pullCfg();
           if (!j) return answer(a, 'done', { ok: 0, msg: '拿不到設定（不在家裡網路，或 NAS 沒回應）' });
@@ -176,10 +184,18 @@
         upd(z => { z.box.forEach(b => { b.tr = {}; }); }); tick();
       };
       const finish = now => {   // 重新載入以後：框裡的程式跑起來了才說好了；40 秒還沒起來也照實說
-        const s = st(); if (leaving || !s.pend.length) return;
+        const holds = st().pend.filter(a => a.at).map(a => {   // 停住／接著翻：看搜尋程式報的現況，不是收到就算
+          const z = get('cp30st', {});
+          if (get('cp30holdAt', 0) !== a.at) return [a, { ok: 0, msg: '還沒做完就有較新的停住或接著翻' }];
+          if (z.t >= a.t && z.hd === a.until) return [a, { ok: 1, msg: a.c === 'hold' ? '停住了，到 ' + new Date(a.until).toTimeString().slice(0, 8) : '放開了' }];
+          return now - a.t > 40000 ? [a, { ok: 0, msg: '指令記下了，但搜尋程式 40 秒沒回應' }] : null;
+        }).filter(Boolean);
+        if (holds.length) upd(z => { z.pend = z.pend.filter(p => !holds.some(([a]) => a.n === p.n)); });
+        holds.forEach(([a, x]) => answer(a, 'done', x));
+        const s = st(); s.pend = s.pend.filter(a => !a.at); if (leaving || !s.pend.length) return;
         const up = (get('cp30st', {}).t || 0) > boot + 1000;
         if (!up && now - boot < 40000) return;
-        const p = s.pend; upd(z => { z.pend = []; });
+        const p = s.pend; upd(z => { z.pend = z.pend.filter(a => a.at); });
         p.forEach(a => answer(a, 'done', up ? { ok: 1, msg: a.what } : { ok: 0, msg: '重新載入了，但搜尋程式 40 秒還沒跑起來' }));
       };
       const tick = async () => {
@@ -461,7 +477,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.40.1';
+  const VER = '1.40.2';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -507,7 +523,8 @@
   // ntfy.sh 每個網路每天只能送 250 則，改用額度大很多的兩台（每天 17,280 則）；ntfy.sh 只在過渡期收舊裝置的訊息。
   // 1.38.0（12-05）：家裡 NAS 自己的 ntfy 排第一（沒有額度限制；iPhone 都在家）。酷澎是 https，Safari 不准網頁直接連 http，
   // 所以 NAS 一律走 GM 連線（net）；在外面連不到 NAS 時，另外兩台公開站照送照收，用編號去重複。
-  const HOSTS = ['http://192.168.1.200:2586', 'https://ntfy.envs.net', 'https://ntfy.adminforge.de'];
+  // 1.40.2（12-29）：envs.net 時好時壞（回過「頻道數滿了」），換成 hostux
+  const HOSTS = ['http://192.168.1.200:2586', 'https://ntfy.hostux.net', 'https://ntfy.adminforge.de'];
   const viaGM = h => h.startsWith('http://');
   // 1.39.17（12-28 iPhone kim 換了分頁，同步碼和裝置代號都不見：一直在搜，結果卻送不回家，看板說它停了 13 小時）：
   // 家裡這兩支手機發現沒有同步碼時，自己跟家裡 NAS 要回來（只有在家裡網路拿得到），不用人去點設定連結
@@ -751,24 +768,16 @@
 
   let n = 0, off = false, restUntil = 0, nextAt = 0, nextKw = '', nextT = 0;
   // 1.39.8（12-18 使用者）：Mac 借這台當鏡頭拍照時，Safari 在前景翻頁 iPhone 就不給相機畫面（拍出全黑）。
-  // Mac 送 {t:'hold', d:這台, until:毫秒} 到 <同步頻道>-hold，這台在自動搜的時候每 10 秒看一次，收到就停在原頁不翻、不跳；
-  // 時間到或收到 {t:'go'} 就接著翻。指令在 Mac：~/Projects/酷澎爬蟲/tools/phone_hold.sh
-  let holdUntil = +ls.get('cp30hold', 0) || 0;
+  // 1.40.2（12-29）：以前只看 envs.net 一家，它壞就停不住。改由上面的 TALK 三條路收（有簽章、有編號、照時間先後），這裡每秒看一次結果。
+  // 指令在 Mac：iphone-ask Lalo hold --sec 90、iphone-ask Lalo go（phone_hold.sh 也是叫它）
+  let holdUntil = +ls.get('cp30hold', 0) || 0, holdSt = () => {};
   const held = () => Date.now() < holdUntil;
-  const checkHold = () => {
-    if (!SYNC) return;
-    fetch('https://ntfy.envs.net/' + SYNC + '-hold/json?poll=1&since=3m', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
-      let u = null;
-      t.split('\n').forEach(l => { try { const e = JSON.parse(JSON.parse(l).message);
-        if (e.d !== DEV && e.d !== '*') return;
-        if (e.t === 'hold' && +e.until > 0) u = +e.until; else if (e.t === 'go') u = 0; } catch (x) {} });
-      if (u === null || u === holdUntil) return;
-      const was = held(); holdUntil = u; ls.set('cp30hold', u);
-      if (held() !== was) log(held() ? 'Mac 借鏡頭：先停住不翻，到 ' + new Date(u).toTimeString().slice(0, 8) : 'Mac 還鏡頭了，接著翻');
-    }).catch(() => {});
-  };
-  setInterval(() => { if (ss.get('cp30auto') || nextAt || held()) checkHold(); }, 10000);
-  setTimeout(checkHold, 1000);
+  setInterval(() => {
+    const u = +ls.get('cp30hold', 0) || 0; if (u === holdUntil) return;
+    const was = held(); holdUntil = u;
+    if (held() !== was) log(held() ? 'Mac 借鏡頭：先停住不翻，到 ' + new Date(u).toTimeString().slice(0, 8) : 'Mac 還鏡頭了，接著翻');
+    holdSt();
+  }, 1000);
   const REST = 5 * 60 * 1000;   // 沒有商品（可能被擋）時休息 5 分鐘再重試
   const found = [];
   const num = t => +String(t).replace(/\D/g, '');
@@ -1359,7 +1368,7 @@
           const tick = setInterval(() => {
             if (!ss.get('cp30auto')) { clearInterval(tick); restUntil = 0; update(); return; }   // 休息中按了停止
             update();
-            if (Date.now() >= restUntil) { clearInterval(tick); location.reload(); }
+            if (Date.now() >= restUntil && !held()) { clearInterval(tick); location.reload(); }   // 1.40.2 停住時不重新整理
           }, 1000);
           update(); return;
         }
@@ -1880,12 +1889,13 @@
   };
   setTimeout(beatHb, 5000); setInterval(beatHb, 60000);
   // 1.40.0：現況抄本給「雙向溝通」回答用（最外層讀這份）；最後成功＝最後一次有頁面讀得出商品價格
-  let okPage = false;
+  let okPage = false; const pageAt = Date.now();
   const stSave = () => {
-    ls.set('cp30st', { t: Date.now(), v: VER, st: hbState() });
+    const nx = restUntil > Date.now() ? restUntil : nextAt ? Math.max(nextAt, cool().until || 0) : 0;   // nx 休息到幾點；pl 這頁幾點打開的（看得出有沒有真的動）
+    ls.set('cp30st', { t: Date.now(), v: VER, st: held() ? '停住中（原本：' + hbState() + '）' : hbState(), hd: holdUntil, nx, pl: pageAt });
     if (!okPage && document.querySelector('a[data-cp30]')) { okPage = true; ls.set('cp30okAt', Date.now()); }
   };
-  setTimeout(stSave, 1000); setInterval(stSave, 4000);
+  holdSt = stSave; setTimeout(stSave, 1000); setInterval(stSave, 4000);
   // 1.37.5 停止太久自動接著搜；被擋休息不計，手動停止兩小時內尊重使用者選擇。
   let stoppedSince = 0;
   setInterval(() => {
@@ -1922,7 +1932,7 @@
     const now = Date.now();
     if (now - wdBeat > 30000) wdWake = now;   // 剛醒來
     wdBeat = now;
-    if (!ss.get('cp30auto') || !pageDue || restUntil > now || panelKind() === 'list' || document.visibilityState !== 'visible') return;
+    if (!ss.get('cp30auto') || !pageDue || restUntil > now || held() || panelKind() === 'list' || document.visibilityState !== 'visible') return;
     if (now - wdWake < 60000) return;
     if (now > pageDue + 90000) { log('看門狗：翻頁卡住 ' + Math.round((now - pageDue) / 1000) + ' 秒，重新整理接著翻'); pageDue = 0; location.reload(); }
   }, 5000);

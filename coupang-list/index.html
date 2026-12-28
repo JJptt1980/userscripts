@@ -103,7 +103,7 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}#list
 <script>
 // 酷澎清單網頁 App：Mac 統一發送者把整份清單貼到 ntfy 頻道「<同步頻道>-list」，這頁讀最新一份；
 // 按「不要」送 {t:gone} 到同步頻道，手機腳本和 Mac 一起刪。頻道名字只放在網址 # 後面（不會傳到 GitHub），第一次打開後記在這台。
-const HOSTS = ['https://ntfy.envs.net', 'https://ntfy.adminforge.de'];
+const HOSTS = ['https://ntfy.hostux.net', 'https://ntfy.adminforge.de', 'https://ntfy.envs.net'];   // 12-29 envs.net 時好時壞，多加 hostux
 const ST = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 let T = (location.hash.match(/t=([A-Za-z0-9_-]{8,64})/) || [])[1] || ST.get('cpl_t', '');
