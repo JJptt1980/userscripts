@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.17
+// @version      1.40.0
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -17,6 +17,7 @@
 // @connect      ntfy.sh
 // @connect      ntfy.envs.net
 // @connect      ntfy.adminforge.de
+// @connect      ntfy.mzte.de
 // @connect      192.168.1.200
 // ==/UserScript==
 
@@ -27,6 +28,184 @@
   //         所有字今天都搜過後，兩台算出同一個「最久沒搜」的字：改成從最久沒搜的前 3 個裡依裝置代號挑；休息完一律重挑一次。
   // 1.38.8：休息時畫面寫的「後搜『XXX』」每秒照最新同步重挑，寫的就是等一下真的要搜的字（1.38.7 拿掉字，使用者要直接寫）。
   if (window.top !== window.self && !window.__cp30framed) return;
+  const TVER = '1.40.0';   // 要跟下面的 VER 一樣（測試會查）
+  // ================= 雙向溝通（12-28 使用者：「你都要有个双向沟通的机制」「要有两个备援」）=================
+  // 家裡問：{t:'ask', d, p:'{t,d,n:編號,c:指令,ts,exp,r:只走哪幾條}', s:簽章}；手機答：{t:'ans', d, p:'{…同一個編號 n…}', s}。
+  // 只收四種指令：status 現在回報、reload 重新載入、config 重拿設定、update 檢查更新。不收程式碼；簽章（HMAC-SHA256）不對就不理。
+  // 三條路同時收、同時答，用編號去重複：家裡 NAS、adminforge、mzte（12-28 實測 envs.net 頻道數滿了不收、ntfy.sh 擋我們）。
+  // 金鑰只放家裡 NAS（cp30/lalo.json、kim.json），手機在家時自己拿，不在這份程式裡。公開站只看得到狀態、版本、編號，不含搜尋字。
+  // 框架模式由最外層收（翻頁不會斷、框裡卡死也答得出來）；一支手機只有一個分頁在答（cp30talkLead）。
+  // 家裡的指令：~/.claude/tools/iphone-ask
+  const TALK = (() => {
+    const NAS = 'http://192.168.1.200:2586', PUB = ['https://ntfy.adminforge.de', 'https://ntfy.mzte.de'], ALL = [NAS, ...PUB];
+    const CMDS = ['status', 'reload', 'config', 'update'];
+    const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+    const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+    const note = m => { const l = get('cp30log', []); l.push([Date.now(), '家裡：' + m]); set('cp30log', l.slice(-200)); };
+    const scr = Math.min(screen.width, screen.height) + 'x' + Math.max(screen.width, screen.height) + 'x' + Math.round(devicePixelRatio || 1);
+    const WHO = /iPhone/.test(navigator.userAgent) ? { '390x844x3': 'lalo', '428x926x3': 'kim' }[scr] || '' : '';
+    // 跨到 http 的家裡 NAS 一定要走擴充功能的連線；公開站用一般連線
+    const gm = (method, url, data) => new Promise(ok => {
+      const o = { method, url, data, timeout: 8000, onload: r => ok(!r.status || (r.status >= 200 && r.status < 300) ? (r.responseText || '') : null), onerror: () => ok(null), ontimeout: () => ok(null) };
+      setTimeout(() => ok(null), 12000);
+      try {
+        if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest(o);
+        else if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') { const p = GM.xmlHttpRequest(o); if (p && p.catch) p.catch(() => ok(null)); }
+        else ok(null);
+      } catch (e) { ok(null); }
+    });
+    const enc = s => new TextEncoder().encode(s);
+    const mac = async (key, s) => {
+      const k = await crypto.subtle.importKey('raw', enc(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+      return [...new Uint8Array(await crypto.subtle.sign('HMAC', k, enc(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    };
+    const cmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+    const goodCfg = j => !!j && /^[0-9a-f]{64}$/.test(j.key || '') && /^[A-Za-z0-9_-]{8,64}$/.test(j.sync || '') && /^phone-[a-z0-9]{6}$/.test(j.dev || '');
+
+    const start = () => {
+      if (!WHO || !(window.crypto && crypto.subtle)) return;
+      if (window.__cp30talkStop) window.__cp30talkStop();   // 同一頁換上新版時，舊的先收掉
+      const ID = Math.random().toString(36).slice(2), boot = Date.now();
+      let dead = false, lead = false, cfg = get('cp30talk', null), topic = '', topicKey = '', es = {}, nasBusy = 0, nasNext = 0, cfgNext = 0, last = Date.now(), leaving = false;
+      if (!goodCfg(cfg)) cfg = null;
+      const st = () => ({ seen: [], box: [], pend: [], since: {}, ...get('cp30talkSt', {}) });
+      const upd = fn => { const s = st(); fn(s); set('cp30talkSt', s); };
+      const pullCfg = async () => {
+        const t = await gm('GET', NAS.replace(':2586', ':3002') + '/cp30/' + WHO + '.json?r=' + Date.now());
+        try { const j = JSON.parse(t); return goodCfg(j) ? { key: j.key, sync: j.sync, dev: j.dev } : null; } catch (e) { return null; }
+      };
+      const url = h => h + '/' + (h === NAS ? cfg.sync : topic);
+
+      // ---------- 答：先存起來，三條都送，沒送到的一直補（12 小時內）----------
+      const flush = now => {
+        const s = st(); let ch = false;
+        s.box = s.box.filter(b => now - b.t < 12 * 3600000);
+        s.box.forEach(b => b.hs.forEach(h => {
+          const tr = b.tr[h] || { n: 0, t: 0 };
+          if (b.ok[h] || now - tr.t < Math.min(300000, 10000 * 2 ** (tr.n - 1))) return;
+          b.tr[h] = { n: tr.n + 1, t: now }; ch = true;
+          const done = ok => ok && upd(z => { const y = z.box.find(q => q.k === b.k); if (!y) return; y.ok[h] = 1; if (y.hs.every(q => y.ok[q])) z.box = z.box.filter(q => q !== y); });
+          if (h === NAS) gm('POST', b.u[h], b.body).then(r => done(r !== null));
+          else fetch(b.u[h], { method: 'POST', body: b.body, keepalive: true }).then(r => done(r.ok)).catch(() => {});
+        }));
+        if (ch) set('cp30talkSt', s);
+      };
+      const answer = async (a, ph, x) => {
+        const s = get('cp30st', {}), now = Date.now();
+        const p = JSON.stringify({ t: 'ans', d: cfg.dev, n: a.n, c: a.c, ph, ts: now, v: s.v || TVER, tv: TVER, st: s.st || '還沒跑起來', age: s.t ? Math.round((now - s.t) / 1000) : -1,
+          okAt: get('cp30okAt', 0), er: get('cp30err', null), vis: document.visibilityState, via: a.via, ...x });
+        const hs = Array.isArray(a.r) && a.r.length ? ALL.filter((h, i) => a.r.includes(i)) : ALL;
+        const u = {}; hs.forEach(h => { u[h] = url(h); });
+        const body = JSON.stringify({ t: 'ans', d: cfg.dev, id: cfg.dev + '-ans-' + a.n + '-' + ph, p, s: await mac(cfg.key, p) });
+        upd(z => { z.box.push({ k: a.n + ph, t: now, hs, u, body, ok: {}, tr: {} }); z.box = z.box.slice(-40); });
+        flush(now);
+      };
+      // ---------- 重新載入：從最外層整頁重來，停在現在搜的那頁；載入後帶同一個編號說做好了 ----------
+      const reload = (a, what) => {
+        leaving = true;
+        upd(z => { z.pend.push({ n: a.n, c: a.c, r: a.r, via: a.via, what, t: Date.now() }); });
+        setTimeout(() => {
+          try { const u = window.top !== window.self || document.getElementById('cp30frame') ? localStorage.getItem('cp30frameUrl') : ''; if (u) window.top.history.replaceState(null, '', u); } catch (e) {}
+          (window.__cp30framed ? window.top : window).location.reload();
+        }, 2500);   // 先讓「收到了」送出去
+      };
+      const act = async a => {
+        note('收到指令 ' + a.c + '（' + a.n + '）');
+        if (a.c === 'status') return answer(a, 'done', { ok: 1 });
+        if (a.c === 'reload') { await answer(a, 'got', { ok: 1 }); return reload(a, '重新載入好了'); }
+        if (a.c === 'config') {
+          const j = await pullCfg();
+          if (!j) return answer(a, 'done', { ok: 0, msg: '拿不到設定（不在家裡網路，或 NAS 沒回應）' });
+          const same = j.key === cfg.key && j.sync === cfg.sync && j.dev === cfg.dev && localStorage.getItem('cp30synckey') === j.sync && get('cp30dev', '') === j.dev;
+          if (same) return answer(a, 'done', { ok: 1, msg: '設定跟家裡一樣' });
+          await answer(a, 'got', { ok: 1 });
+          cfg = j; set('cp30talk', j); localStorage.setItem('cp30synckey', j.sync); set('cp30dev', j.dev);
+          return reload(a, '換上新設定了');
+        }
+        if (a.c === 'update') {
+          let code = '';
+          try { const r = await fetch('https://raw.githubusercontent.com/JJptt1980/userscripts/main/coupang-30pct.user.js?r=' + Date.now(), { cache: 'no-store' }); if (r.ok) code = await r.text(); } catch (e) {}
+          const v = (code.match(/@version\s+(\S+)/) || [])[1];
+          if (!v || !code.includes('==UserScript==')) return answer(a, 'done', { ok: 0, msg: '抓不到新版（GitHub 沒回應）' });
+          if (cmp(v, get('cp30st', {}).v || TVER) <= 0 && cmp(v, TVER) <= 0) return answer(a, 'done', { ok: 1, msg: '已經是最新版' });
+          try { localStorage.setItem('cp30code', code); localStorage.setItem('cp30newcode', code); } catch (e) { return answer(a, 'done', { ok: 0, msg: '新版存不進手機' }); }
+          await answer(a, 'got', { ok: 1, msg: '換上 ' + v });
+          return reload(a, '更新好了');
+        }
+      };
+      const take = async (h, line) => {   // 一則轉信站訊息；三條路都會來同一則，編號處理過就不再做
+        try {
+          const m = JSON.parse(line); if (m.event !== 'message') return;
+          upd(z => { z.since[h] = m.id; });
+          const e = JSON.parse(m.message); if (!e || e.t !== 'ask' || e.d !== cfg.dev || typeof e.p !== 'string') return;
+          if (await mac(cfg.key, e.p) !== e.s) return;
+          const a = JSON.parse(e.p), now = Date.now();
+          if (a.t !== 'ask' || a.d !== cfg.dev || !CMDS.includes(a.c) || !/^[A-Za-z0-9-]{4,24}$/.test(a.n || '') || !(a.exp > now) || a.ts > now + 600000) return;
+          let fresh = false; upd(z => { if (!z.seen.includes(a.n)) { fresh = true; z.seen = [...z.seen, a.n].slice(-200); } });
+          if (fresh) { a.via = ALL.indexOf(h); await act(a); }
+        } catch (e) {}
+      };
+
+      // ---------- 收：NAS 每 10 秒問一次（它有次數上限），公開站掛著等，一有就到 ----------
+      const nas = async now => {
+        if (nasBusy && now - nasBusy < 15000 || now < nasNext) return;
+        nasBusy = now; nasNext = now + 10000;
+        const t = await gm('GET', url(NAS) + '/json?poll=1&since=' + encodeURIComponent(st().since[NAS] || '10m'));
+        nasBusy = 0;
+        if (dead || !t) return;
+        const ls = t.split('\n').filter(Boolean), asks = ls.filter(l => l.includes('\\"ask\\"'));
+        for (const l of asks) await take(NAS, l);
+        try { const m = JSON.parse(ls[ls.length - 1]); if (m.event === 'message') upd(z => { z.since[NAS] = m.id; }); } catch (e) {}
+      };
+      const shut = h => { try { es[h] && es[h].s.close(); } catch (e) {} };
+      const hang = (h, now) => {
+        const c = es[h] || { fail: 0, next: 0, beat: 0 };
+        if (c.s && c.s.readyState !== 2 && now - c.beat < 100000) return;   // 站方每 45 秒會來一聲
+        if (now < c.next) return;
+        shut(h);
+        const s = new EventSource(url(h) + '/sse?since=' + encodeURIComponent(st().since[h] || '10m'));
+        const n = es[h] = { s, fail: c.fail + 1, beat: now, next: now + Math.min(300000, 5000 * 2 ** c.fail) };
+        const up = () => { n.beat = Date.now(); n.fail = 0; };
+        s.addEventListener('open', up); s.addEventListener('keepalive', up);
+        s.onmessage = e => { up(); take(h, e.data); };
+        s.onerror = () => { if (es[h] === n) { try { s.close(); } catch (e) {} } };
+      };
+      const wake = () => {   // 回到前景：連線多半已經斷了，馬上重連、補收、補答
+        if (dead || document.visibilityState !== 'visible') return;
+        PUB.forEach(h => { shut(h); delete es[h]; }); nasNext = 0; nasBusy = 0;
+        upd(z => { z.box.forEach(b => { b.tr = {}; }); }); tick();
+      };
+      const finish = now => {   // 重新載入以後：框裡的程式跑起來了才說好了；40 秒還沒起來也照實說
+        const s = st(); if (leaving || !s.pend.length) return;
+        const up = (get('cp30st', {}).t || 0) > boot + 1000;
+        if (!up && now - boot < 40000) return;
+        const p = s.pend; upd(z => { z.pend = []; });
+        p.forEach(a => answer(a, 'done', up ? { ok: 1, msg: a.what } : { ok: 0, msg: '重新載入了，但搜尋程式 40 秒還沒跑起來' }));
+      };
+      const tick = async () => {
+        if (dead) return;
+        const now = Date.now(), l = get('cp30talkLead', null);
+        if (l && l.id !== ID && now - l.t < 12000) { if (lead) { lead = false; PUB.forEach(shut); es = {}; } return; }
+        lead = true; set('cp30talkLead', { id: ID, t: now });
+        if (now - last > 20000) { last = now; return wake(); }   // 剛從休眠醒來
+        last = now;
+        if (!cfg || now > cfgNext) {
+          if (now > cfgNext) { cfgNext = now + (cfg ? 6 * 3600000 : 60000); const j = await pullCfg(); if (j) { cfg = j; set('cp30talk', j); cfgNext = now + 6 * 3600000; } }
+          if (!cfg) return;
+        }
+        if (topicKey !== cfg.key) { topic = 'jt' + (await mac(cfg.key, 'topic')).slice(0, 30); topicKey = cfg.key; PUB.forEach(shut); es = {}; }
+        if (dead) return;
+        nas(now); PUB.forEach(h => { try { hang(h, now); } catch (e) {} }); finish(now); flush(now);
+      };
+      const free = () => { if (lead && (get('cp30talkLead', {}) || {}).id === ID) set('cp30talkLead', null); };
+      const iv = setInterval(tick, 2500);
+      setTimeout(tick, window.__cp30framed ? 4000 : 300);   // 最外層先來，框裡的只在外層是舊版時才接手
+      document.addEventListener('visibilitychange', wake); addEventListener('pageshow', wake); addEventListener('online', wake); addEventListener('pagehide', free);
+      window.__cp30talkStop = () => { dead = true; clearInterval(iv); PUB.forEach(shut); free(); document.removeEventListener('visibilitychange', wake); removeEventListener('pageshow', wake); removeEventListener('online', wake); };
+    };
+    return { start, set, get };
+  })();
+  try { TALK.start(); } catch (e) {}
   // 1.39.0 外框看門（12-06 使用者：腳本死掉就沒人知道，「停太久就重新整理」）：
   //   換字、翻頁都是整頁跳轉，跳過去那頁卡住時腳本跟著死（12-06 老婆 14:58、Lalo 15:58 各卡 2.5～3.5 小時）。
   //   改成最外層頁面永遠不跳：把酷澎放進全螢幕的框裡跑，外層把主程式送進框裡；框裡 90 秒沒心跳就把框重開。
@@ -247,7 +426,9 @@
     }
   } catch (e) {}
   // 翻頁紀錄：每頁、停止、休眠都記一筆（最多 200 筆），設定裡可以打開看，用來查「為什麼停了」
-  const log = m => { const l = ls.get('cp30log', []); l.push([Date.now(), m]); if (l.length > 200) l.splice(0, l.length - 200); ls.set('cp30log', l); };
+  const log = m => { const l = ls.get('cp30log', []); l.push([Date.now(), m]); if (l.length > 200) l.splice(0, l.length - 200); ls.set('cp30log', l);
+    // 1.40.0：最後一次出錯的種類和時間，家裡問的時候一起回答（只記種類，不含搜尋字，因為會經過公開站）
+    const w = [[/^翻頁出錯/, '翻頁出錯'], [/翻頁卡住/, '翻頁卡住，已重新整理'], [/沒有商品/, '沒有商品，可能被擋'], [/跳到其他頁面|被導走/, '被帶到別的頁']].find(x => x[0].test(m)); if (w) ls.set('cp30err', { m: w[1], t: Date.now() }); };
   const queue = () => { try { return JSON.parse(sessionStorage.getItem('cp30queue') || '[]'); } catch (e) { return []; } };
   const setQueue = l => ss.set('cp30queue', l.length ? JSON.stringify(l) : null);
   // 1.39.5：12-11 LINE 群連結（沒有價格）也從同步頻道送來，畫清單時 x.p.toLocaleString 出錯 → 清單打不開。沒價格的不收、已收的濾掉
@@ -280,7 +461,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.17';
+  const VER = '1.40.0';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -1698,6 +1879,13 @@
     HOSTS.forEach(h => post(h + '/' + SYNC, body, () => {}));
   };
   setTimeout(beatHb, 5000); setInterval(beatHb, 60000);
+  // 1.40.0：現況抄本給「雙向溝通」回答用（最外層讀這份）；最後成功＝最後一次有頁面讀得出商品價格
+  let okPage = false;
+  const stSave = () => {
+    ls.set('cp30st', { t: Date.now(), v: VER, st: hbState() });
+    if (!okPage && document.querySelector('a[data-cp30]')) { okPage = true; ls.set('cp30okAt', Date.now()); }
+  };
+  setTimeout(stSave, 1000); setInterval(stSave, 4000);
   // 1.37.5 停止太久自動接著搜；被擋休息不計，手動停止兩小時內尊重使用者選擇。
   let stoppedSince = 0;
   setInterval(() => {
@@ -1891,6 +2079,7 @@
   }
   } catch (e) {
     EARLY('crash', e && (e.stack || e));
+    try { localStorage.setItem('cp30err', JSON.stringify({ m: '搜尋程式一啟動就當掉', t: Date.now() })); } catch (er) {}
     // 1.39.16（12-22 演練「腳本改壞」）：一啟動就當掉時，平常的「檢查新版」也跟著死，GitHub 上退回好的版本手機也不會換。
     //   這裡每 5 分鐘自己抓一次，跟現在這份不一樣就存起來、重新整理換上。
     try {

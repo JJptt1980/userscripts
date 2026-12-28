@@ -45,7 +45,7 @@ with sync_playwright() as pw:
     R = {
         "kim 要得回來、用原本代號送心跳": (lambda r: r[0] == [SYNC, "phone-wqdk61"] and any(h["d"] == "phone-wqdk61" for h in r[2]))(run(b, (428, 926), ok)),
         "別的手機不會去要": (lambda r: not r[1] and not r[0][0])(run(b, (393, 852), ok)),
-        "本來就有同步碼的不動": (lambda r: not r[1] and r[0][0] == "cp30-original1")(run(b, (428, 926), ok, "cp30-original1")),
+        "本來就有同步碼的不動": (lambda r: r[0][0] == "cp30-original1")(run(b, (428, 926), ok, "cp30-original1")),
         "家裡給壞資料時不亂存": (lambda r: bool(r[1]) and not r[0][0])(run(b, (428, 926), '{"sync":"x","dev":"y"}')),
     }
     b.close()
