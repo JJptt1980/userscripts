@@ -62,7 +62,7 @@ class Relay:
 N, P1, P2 = Relay(), Relay(), Relay()
 RS = {"nas": N, "a": P1, "b": P2}
 A.HOSTS = {k: r.url for k, r in RS.items()}
-local = lambda s: s.replace("NAS.replace(':2586', ':3002')", "NAS").replace("http://192.168.1.200:2586", N.url).replace("https://ntfy.adminforge.de", P1.url).replace("https://ntfy.mzte.de", P2.url)
+local = lambda s: s.replace("NAS.replace(':2586', ':3002')", "NAS").replace("http://192.168.1.200:2586", N.url).replace("https://ntfy.adminforge.de", P1.url).replace("https://ntfy.hostux.net", P2.url)
 CODE = local(SRC)
 github = {"code": CODE}
 
@@ -123,7 +123,7 @@ with sync_playwright() as pw:
         R["重新載入：先說收到，載入後同編號說做好了"] = rc == 0 and same and "收到了" in o and "重新載入好了" in o
         rc, o, same = ask(p, "Lalo", "config", "--wait", "30"); R["重拿設定"] = rc == 0 and same and "設定跟家裡一樣" in o
         rc, o, same = ask(p, "Lalo", "update", "--wait", "30"); R["檢查更新：已是最新"] = rc == 0 and same and "已經是最新版" in o
-        github["code"] = CODE.replace("1.40.0", "1.99.0") if "1.40.0" in CODE else re.sub(r"(@version\s+|VER = ')[\d.]+", r"\g<1>1.99.0", CODE)
+        github["code"] = CODE.replace("1.40.1", "1.99.0") if "1.40.1" in CODE else re.sub(r"(@version\s+|VER = ')[\d.]+", r"\g<1>1.99.0", CODE)
         rc, o, same = ask(p, "Lalo", "update", "--wait", "60"); R["檢查更新：有新版會換上"] = rc == 0 and same and "版本：1.99.0" in o; print(o)
         # 不是家裡送的、過期的、第五種指令、重複的
         tp = A.topics(KEY, SYNC)["a"]; cnt = lambda: sum('"ans"' in m["message"] for m in P1.msgs)

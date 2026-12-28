@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.40.0
+// @version      1.40.1
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -17,7 +17,7 @@
 // @connect      ntfy.sh
 // @connect      ntfy.envs.net
 // @connect      ntfy.adminforge.de
-// @connect      ntfy.mzte.de
+// @connect      ntfy.hostux.net
 // @connect      192.168.1.200
 // ==/UserScript==
 
@@ -28,16 +28,16 @@
   //         所有字今天都搜過後，兩台算出同一個「最久沒搜」的字：改成從最久沒搜的前 3 個裡依裝置代號挑；休息完一律重挑一次。
   // 1.38.8：休息時畫面寫的「後搜『XXX』」每秒照最新同步重挑，寫的就是等一下真的要搜的字（1.38.7 拿掉字，使用者要直接寫）。
   if (window.top !== window.self && !window.__cp30framed) return;
-  const TVER = '1.40.0';   // 要跟下面的 VER 一樣（測試會查）
+  const TVER = '1.40.1';   // 要跟下面的 VER 一樣（測試會查）
   // ================= 雙向溝通（12-28 使用者：「你都要有个双向沟通的机制」「要有两个备援」）=================
   // 家裡問：{t:'ask', d, p:'{t,d,n:編號,c:指令,ts,exp,r:只走哪幾條}', s:簽章}；手機答：{t:'ans', d, p:'{…同一個編號 n…}', s}。
   // 只收四種指令：status 現在回報、reload 重新載入、config 重拿設定、update 檢查更新。不收程式碼；簽章（HMAC-SHA256）不對就不理。
-  // 三條路同時收、同時答，用編號去重複：家裡 NAS、adminforge、mzte（12-28 實測 envs.net 頻道數滿了不收、ntfy.sh 擋我們）。
+  // 三條路同時收、同時答，用編號去重複：家裡 NAS、adminforge、hostux（12-28 實測 envs.net 頻道數滿了不收、ntfy.sh 擋我們；12-29 mzte 讀 12 次有 8 次回 500，換掉）。
   // 金鑰只放家裡 NAS（cp30/lalo.json、kim.json），手機在家時自己拿，不在這份程式裡。公開站只看得到狀態、版本、編號，不含搜尋字。
   // 框架模式由最外層收（翻頁不會斷、框裡卡死也答得出來）；一支手機只有一個分頁在答（cp30talkLead）。
   // 家裡的指令：~/.claude/tools/iphone-ask
   const TALK = (() => {
-    const NAS = 'http://192.168.1.200:2586', PUB = ['https://ntfy.adminforge.de', 'https://ntfy.mzte.de'], ALL = [NAS, ...PUB];
+    const NAS = 'http://192.168.1.200:2586', PUB = ['https://ntfy.adminforge.de', 'https://ntfy.hostux.net'], ALL = [NAS, ...PUB];
     const CMDS = ['status', 'reload', 'config', 'update'];
     const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
     const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -428,7 +428,7 @@
   // 翻頁紀錄：每頁、停止、休眠都記一筆（最多 200 筆），設定裡可以打開看，用來查「為什麼停了」
   const log = m => { const l = ls.get('cp30log', []); l.push([Date.now(), m]); if (l.length > 200) l.splice(0, l.length - 200); ls.set('cp30log', l);
     // 1.40.0：最後一次出錯的種類和時間，家裡問的時候一起回答（只記種類，不含搜尋字，因為會經過公開站）
-    const w = [[/^翻頁出錯/, '翻頁出錯'], [/翻頁卡住/, '翻頁卡住，已重新整理'], [/沒有商品/, '沒有商品，可能被擋'], [/跳到其他頁面|被導走/, '被帶到別的頁']].find(x => x[0].test(m)); if (w) ls.set('cp30err', { m: w[1], t: Date.now() }); };
+    const w = [[/^翻頁出錯/, '翻頁出錯'], [/翻頁卡住/, '翻頁卡住，已重新整理'], [/沒有商品/, '沒有商品，可能被擋'], [/跳到其他頁面|被導走/, '被帶到別的頁'], [/被擋/, '被酷澎擋住，先休息']].find(x => x[0].test(m)); if (w) ls.set('cp30err', { m: w[1], t: Date.now() }); };
   const queue = () => { try { return JSON.parse(sessionStorage.getItem('cp30queue') || '[]'); } catch (e) { return []; } };
   const setQueue = l => ss.set('cp30queue', l.length ? JSON.stringify(l) : null);
   // 1.39.5：12-11 LINE 群連結（沒有價格）也從同步頻道送來，畫清單時 x.p.toLocaleString 出錯 → 清單打不開。沒價格的不收、已收的濾掉
@@ -461,7 +461,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.40.0';
+  const VER = '1.40.1';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
