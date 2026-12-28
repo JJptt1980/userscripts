@@ -136,3 +136,8 @@
 - 一啟動就當掉時每 5 分鐘自己抓 GitHub 版本，不一樣就換上（以前當掉連檢查新版也跟著死，要人重新整理）。整份語法壞掉時這段也不會跑，靠下面的提交前實測擋。
 - tests/coupang-30pct.test.py：沒畫面瀏覽器＋假的酷澎頁（不連酷澎、不連轉信站），測工具列、認商品、進清單、心跳、翻頁、當掉自己換版。.git/hooks/pre-commit 有改腳本就跑，沒過不准提交。
 - 已上線的版本由酷澎爬蟲 tools/list_page_guard.py --script 巡邏，連 2 次跑不起來就換回，版本號自動加大。
+
+## 12-29 酷澎腳本 1.40.1：雙向溝通
+- 開頭的 TALK：家裡問、手機帶同一個編號回答，NAS＋adminforge＋hostux 三條路。只收 status／reload／config／update，要有簽章。框架模式由最外層收。
+- 改版本號要改三處：@version、TVER、VER（測試會查）。測試 tests/coupang-talk.test.py。
+- 用法、真機結果、還沒測的：酷澎爬蟲 docs/STATUS.md「12-29 iPhone 雙向溝通」。
