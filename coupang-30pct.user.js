@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.39.16
+// @version      1.39.17
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -280,7 +280,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.39.16';
+  const VER = '1.39.17';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -328,6 +328,23 @@
   // 所以 NAS 一律走 GM 連線（net）；在外面連不到 NAS 時，另外兩台公開站照送照收，用編號去重複。
   const HOSTS = ['http://192.168.1.200:2586', 'https://ntfy.envs.net', 'https://ntfy.adminforge.de'];
   const viaGM = h => h.startsWith('http://');
+  // 1.39.17（12-28 iPhone kim 換了分頁，同步碼和裝置代號都不見：一直在搜，結果卻送不回家，看板說它停了 13 小時）：
+  // 家裡這兩支手機發現沒有同步碼時，自己跟家裡 NAS 要回來（只有在家裡網路拿得到），不用人去點設定連結
+  const homeHeal = () => {
+    if (syncOn || localStorage.getItem('cp30synckey')) return;
+    const who = /^Lalo/.test(MODEL) ? 'lalo' : /^iPhone kim/.test(MODEL) ? 'kim' : '';
+    if (!who) return;
+    net({ method: 'GET', url: 'http://192.168.1.200:3002/cp30/' + who + '.json?r=' + Date.now(), timeout: 15000, onload: r => {
+      try {
+        const j = JSON.parse(r.responseText);
+        if (!/^[A-Za-z0-9_-]{8,64}$/.test(j.sync || '') || !/^phone-[a-z0-9]{6}$/.test(j.dev || '')) return;
+        localStorage.setItem('cp30synckey', j.sync); localStorage.setItem('cp30dev', JSON.stringify(j.dev));
+        log('同步碼不見了，已跟家裡要回來');
+        if (!ss.get('cp30auto')) location.reload();   // 翻到一半不打斷，下一頁載入就接上
+      } catch (e) {}
+    }, onerror: () => {} });
+  };
+  setTimeout(homeHeal, 6000); setInterval(homeHeal, 10 * 60000);
   const LEGACY = 'https://ntfy.sh';
   const post = (url, body, done) => {   // done(true/false)
     let fin = false; const end = ok => { if (!fin) { fin = true; done(ok); } };
