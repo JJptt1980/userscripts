@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.40.2
+// @version      1.40.3
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -28,7 +28,7 @@
   //         所有字今天都搜過後，兩台算出同一個「最久沒搜」的字：改成從最久沒搜的前 3 個裡依裝置代號挑；休息完一律重挑一次。
   // 1.38.8：休息時畫面寫的「後搜『XXX』」每秒照最新同步重挑，寫的就是等一下真的要搜的字（1.38.7 拿掉字，使用者要直接寫）。
   if (window.top !== window.self && !window.__cp30framed) return;
-  const TVER = '1.40.2';   // 要跟下面的 VER 一樣（測試會查）
+  const TVER = '1.40.3';   // 要跟下面的 VER 一樣（測試會查）
   // ================= 雙向溝通（12-28 使用者：「你都要有个双向沟通的机制」「要有两个备援」）=================
   // 家裡問：{t:'ask', d, p:'{t,d,n:編號,c:指令,ts,exp,r:只走哪幾條}', s:簽章}；手機答：{t:'ans', d, p:'{…同一個編號 n…}', s}。
   // 只收六種指令：status 現在回報、reload 重新載入、config 重拿設定、update 檢查更新、hold 停住（帶 until）、go 接著翻。不收程式碼；簽章（HMAC-SHA256）不對就不理。
@@ -477,7 +477,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.40.2';
+  const VER = '1.40.3';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -637,13 +637,17 @@
     } else if (ev.t === 'zhe' && +ev.min > 0 && +ev.max >= +ev.min) {   // 別台改了折數範圍：這台也一起改
       const c = { ...cfg, zhe: +ev.min, zheMax: +ev.max }; ls.set('cp30cfg', c); ls.set('cp30relax', null); log('同步：' + ev.d + ' 把折數改成 ' + ev.min + '～' + ev.max + ' 折');
     } else if (ev.t === 'kw' && typeof ev.kw === 'string') {
+      // 1.40.3（12-29 使用者「每台設備字都不一樣」）：比手上舊的不收，晚到的轉信站才不會把新清單蓋回去
+      if (ev._t && ev._t < ls.get('cp30kwAt', 0)) return;
+      ls.set('cp30kwAt', ev._t || Date.now());
+      if (ev.kw === lsStr.get('cp30kw')) return;   // 家裡每小時對一次，沒變就不動
       lsStr.set('cp30kw', ev.kw); ls.set('cp30kwsync', ev.kw); log('同步：' + ev.d + ' 改了排隊清單');
     }
     if (panelKind() === 'list') { closePanel(); showList(); }   // 清單開著就重畫
     update();
   };
   // 排隊清單有改才送（打開排隊面板時也會存一次，沒變就不送）
-  const setKw = v => { if (v === lsStr.get('cp30kw')) return; lsStr.set('cp30kw', v); ls.set('cp30kwsync', v); syncSend({ t: 'kw', kw: v.length < 3500 ? v : v.slice(0, 3500) }); };
+  const setKw = v => { if (v === lsStr.get('cp30kw')) return; lsStr.set('cp30kw', v); ls.set('cp30kwsync', v); ls.set('cp30kwAt', Date.now()); syncSend({ t: 'kw', kw: v.length < 3500 ? v : v.slice(0, 3500) }); };
   const seenIds = () => ls.get('cp30seenIds', []);
   const syncPoll = () => {
     if (!syncOn) return;
@@ -1884,7 +1888,7 @@
     if (!syncOn) return;
     const last = ls.get('cp30hbAt', 0); if (Date.now() - last < 4.5 * 60000) return;
     ls.set('cp30hbAt', Date.now());
-    const body = JSON.stringify({ t: 'hb', d: DEV, m: MODEL, v: VER, lv: (document.documentElement.dataset.cp30lvs || LV), state: hbState(), fr: window.__cp30framed ? 1 : 0, kw: Q || nextKw || '', li: loginState(), pc: document.querySelectorAll('a[href*="/products/"]').length, pk: document.querySelectorAll('a[data-cp30]').length, nx: nextLink() ? 1 : 0, id: DEV + '-hb-' + Date.now().toString(36) });
+    const body = JSON.stringify({ t: 'hb', d: DEV, m: MODEL, v: VER, lv: (document.documentElement.dataset.cp30lvs || LV), state: hbState(), fr: window.__cp30framed ? 1 : 0, kw: Q || nextKw || '', li: loginState(), pc: document.querySelectorAll('a[href*="/products/"]').length, pk: document.querySelectorAll('a[data-cp30]').length, nx: nextLink() ? 1 : 0, kn: kwLines().length, id: DEV + '-hb-' + Date.now().toString(36) });
     HOSTS.forEach(h => post(h + '/' + SYNC, body, () => {}));
   };
   setTimeout(beatHb, 5000); setInterval(beatHb, 60000);
