@@ -93,6 +93,13 @@ check(b.info.includes('⚠️'), '弄壞一樣：上面寫出錯了');
   check(cnt(h) === 0, 'App 直連：Mac 清掉，畫面馬上清空');
   es2[0].onmessage({ data: msg({ t: 'snap', ts: ts + 99, i: 0, c: 1, x: ITEMS }) });
   check(cnt(h) === 0, 'App 直連：晚到的轉信站舊清單不會放回來');
+  // 壓縮過、拆兩則、順序顛倒也要解得開；排隊的字一起到
+  const z = require('zlib').gzipSync(JSON.stringify({ x: ITEMS, q: '甲\n乙' })).toString('base64'), half = z.length >> 1;
+  const zs = [msg({ t: 'snapz', ts, i: 1, c: 2, z: z.slice(half) }), msg({ t: 'snapz', ts, i: 0, c: 2, z: z.slice(0, half) })].join('\n');
+  const web = { atob, Blob, Response, DecompressionStream, Uint8Array };
+  const y = run(code, [], { ...slow, ...web, fetch: u => u.includes('-list') ? Promise.resolve({ ok: true, text: async () => zs }) : Promise.reject(new Error('x')) });
+  await new Promise(r => setTimeout(r, 300));
+  check(cnt(y) === ITEMS.length && /2 個/.test(y.ctx.document.getElementById('qsum').textContent), `壓縮的清單解得開（${cnt(y)}/${ITEMS.length} 樣），排隊的字也到`);
   now2 = null; es2[0].onmessage({ data: msg({ t: 'snap', ts: ts + 999, i: 0, c: 1, x: [ITEMS[2]] }) });
   check(cnt(h) === 1, 'Mac 連不上：自動改用轉信站');
   console.log(fail ? `\n${fail} 項沒過` : '\n全部通過');
