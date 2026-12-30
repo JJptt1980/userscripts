@@ -55,6 +55,10 @@ check(two('券後價 $1,297', 1480).includes('圖上價 <b>$1,297</b> 便宜 $18
 const ruleHtml = (rule) => { const els = run(code, ITEMS, { CPL: { list: () => JSON.stringify({ t: 'list', items: ITEMS, rule }), gone() {} } }); return els.ctx.document.getElementById('rrows').innerHTML; };
 check(/4 分以上自動傳，每小時最多 5 則；滿了只傳 5 分以上/.test(ruleHtml({ line_min: 4, line_max_h: 5, line_over: 5, line_hour: 2 })) && /不限則數/.test(ruleHtml({ line_min: 3, line_max_h: 0, line_over: 5, line_hour: 0 })), '傳 LINE 規則照 Mac 回報的顯示');
 
+const told = [], cl = run(code, ITEMS, { CPL: { list: () => JSON.stringify({ t: 'list', items: ITEMS }), gone() {}, shown: n => told.push(n) } });
+vm.runInContext('clearAll(snap.items)', cl.ctx);
+check(told[0] === 0, '按全部清掉：當下就告訴 App 剩 0 樣（小工具馬上變 0）');
+
 const broken = code.replace('function card(x) {', "function card(x) { if (x.boom) throw new Error('boom');");
 const b = run(broken, [...ITEMS, { k: 'https://x/boom', name: '壞掉的一樣', boom: 1, t: now }]).get();
 check((b.list.match(/<div class="c">/g) || []).length === ITEMS.length + 1, '弄壞一樣：其他照常顯示');

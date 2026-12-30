@@ -481,7 +481,7 @@ async function resendGone(items) {
   }
 }
 async function sendGone(x) {
-  removed[x.k] = Date.now(); ST.set('cpl_removed', removed);
+  removed[x.k] = Date.now(); ST.set('cpl_removed', removed); tellCount();
   const body = JSON.stringify({ t: 'gone', x: [[x.k, x.p]], d: DEV, id: DEV + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
   const res = await Promise.all([...HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).then(r => r.ok).catch(() => false)), macGone(x.k)]);
   if (!res.some(Boolean)) { delete removed[x.k]; ST.set('cpl_removed', removed); toast('沒刪成功，網路不通，等一下再試', false); }
@@ -537,20 +537,22 @@ $('clr').onclick = () => {
   if (!items.length) { toast('清單已經是空的', false); return; }
   confirmBar('清掉全部 ' + items.length + ' 樣？手機和 Mac 也會一起清', () => clearAll(items));
 };
+// 12-30 使用者「按全部清除，跳出來 widget 就是 0」：刪的當下就告訴 App 剩幾樣，圖示和小工具馬上換
+const tellCount = () => { try { if (window.CPL && CPL.shown) CPL.shown((snap ? snap.items : []).filter(x => !removed[x.k]).length); } catch (e) {} };
 async function clearAll(items) {
   flush();
   const all = items.map(x => [x.k, x.p]), parts = [];
   for (let i = 0; i < all.length; i += 80) parts.push(all.slice(i, i + 80));
   const now = Date.now();
-  items.forEach(x => { removed[x.k] = now; }); ST.set('cpl_removed', removed); render();
+  items.forEach(x => { removed[x.k] = now; }); ST.set('cpl_removed', removed); tellCount(); render();
   let ok = true;
-  if (MAC || direct()) await Promise.all(items.map(x => macGone(x.k)));
-  for (const part of parts) {
+  if (MAC || direct()) items.forEach(x => macGone(x.k));
+  await Promise.all(parts.map(async part => {   // 一起送＋keepalive：按完馬上離開也送得出去
     const body = JSON.stringify({ t: 'clear', x: part, d: DEV, id: DEV + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
-    const res = await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).then(r => r.ok).catch(() => false)));
+    const res = await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body, keepalive: true }).then(r => r.ok).catch(() => false)));
     if (!res.some(Boolean)) ok = false;
-  }
-  if (!ok) { items.forEach(x => { delete removed[x.k]; }); ST.set('cpl_removed', removed); render(); toast('沒清成功，網路不通，等一下再試', false); }
+  }));
+  if (!ok && !MAC && !direct()) { items.forEach(x => { delete removed[x.k]; }); ST.set('cpl_removed', removed); tellCount(); render(); toast('沒清成功，網路不通，等一下再試', false); }
   else toast('已清掉 ' + items.length + ' 樣', false);
 }
 $('undo').onclick = () => { if (pending) { clearTimeout(pending.timer); pending = null; render(); } if (qpend) { clearTimeout(qpend.timer); qpend = null; renderQ(); } $('toast').style.display = 'none'; };
