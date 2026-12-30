@@ -64,6 +64,25 @@ check(b.info.includes('⚠️'), '弄壞一樣：上面寫出錯了');
   for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r));
   const n = (c.list().match(/<div class="c">/g) || []).length;
   check(n === 1 && asked.some(m => m.op === 'list'), `Mac 版：畫面跟本機清單一樣（${n} 樣）`);
+  // 12-30「點進去一直轉」：三台裡一台永遠不回，先回來的那台要馬上畫；而且先只抓最近的，不整包重抓
+  const urls = [], ts = Math.round(now) + 5;
+  const msg = (o) => JSON.stringify({ event: 'message', time: ts, message: JSON.stringify(o) });
+  const body = [msg({ t: 'snap', ts, i: 1, c: 2, x: [ITEMS[1]] }), msg({ t: 'snap', ts, i: 0, c: 2, x: [ITEMS[0]] })].join('\n');
+  const slow = { AbortController, fetch: u => { urls.push(u); return u.includes('hostux') ? new Promise(() => {}) : u.includes('-list') ? Promise.resolve({ ok: true, text: async () => body }) : Promise.reject(new Error('x')); } };
+  const d = run(code, ITEMS, slow);
+  for (let i = 0; i < 40; i++) await new Promise(r => setImmediate(r));
+  const dn = (d.list().match(/<div class="c">/g) || []).length;
+  check(dn === 2, `一台不回話：不用等它，新清單照樣出來（${dn}/2 樣）`);
+  check(urls.filter(u => u.includes('-list')).every(u => /since=10m/.test(u)), '先只抓最近 10 分鐘，不整包重抓');
+  // 開著時：Mac 貼出新清單，馬上進來；較舊的不能蓋掉新的
+  const es = []; class ES { constructor(u) { this.u = u; es.push(this); } close() {} }
+  const f = run(code, ITEMS, { ...slow, EventSource: ES });
+  for (let i = 0; i < 40; i++) await new Promise(r => setImmediate(r));
+  es[0].onmessage({ data: msg({ t: 'snap', ts: ts + 9, i: 0, c: 1, x: [ITEMS[2]] }) });
+  const f1 = (f.list().match(/<div class="c">/g) || []).length;
+  es[1].onmessage({ data: msg({ t: 'snap', ts: ts + 1, i: 0, c: 1, x: ITEMS }) });
+  const f2 = (f.list().match(/<div class="c">/g) || []).length;
+  check(f1 === 1 && f2 === 1, '開著時新清單馬上進來，晚到的舊清單不會蓋回去');
   console.log(fail ? `\n${fail} 項沒過` : '\n全部通過');
   process.exit(fail ? 1 : 0);
 })();

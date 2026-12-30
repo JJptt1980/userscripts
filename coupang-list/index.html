@@ -183,16 +183,37 @@ async function localSnap() {
   return { ts: Math.floor(Date.now() / 1000), items: j.items || [], local: 1 };
 }
 const macGone = k => MAC ? MAC.postMessage({ op: 'gone', k: String(k) }).then(() => true, () => false) : Promise.resolve(false);
+// 12-30 使用者「出現太慢、數字跟點進去的不一樣、點進去一直轉」。真因：每次把 13 小時的舊清單整包重抓（三台共 4 MB），又等最慢那台回完才畫。
+// 改成：先只抓最近 10 分鐘，沒有才往回多抓；哪台先回來就先畫；開著的時候接著聽，有新的馬上進來。
+function feed(by, line) {   // 收一則；湊滿一份清單就回傳它
+  try {
+    const m = JSON.parse(line); if (m.event !== 'message') return null;
+    const e = JSON.parse(m.message);
+    if (e.t === 'kwq') { takeQ(e.ts, e.q); return null; }
+    if (e.t === 'lnfail') { lnFail(e); return null; }
+    if (e.t === 'health') { if (!health || e.ts > health.ts) health = e; return null; }
+    if (e.t !== 'snap') return null;
+    const g = by[e.ts] = by[e.ts] || { c: e.c, parts: {} }; g.parts[e.i] = e.x;
+    return Object.keys(g.parts).length === g.c ? { ts: e.ts, items: [].concat(...Array.from({ length: g.c }, (_, i) => g.parts[i])) } : null;
+  } catch (e) { return null; }
+}
+async function getLines(h, since) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 25000);   // 一台不回話，不能拖住整頁
+  try {
+    const r = await fetch(h + '/' + T + '-list/json?poll=1&since=' + since, { cache: 'no-store', signal: c.signal });
+    if (!r.ok) throw new Error(r.status);
+    return (await r.text()).split('\n').filter(Boolean);
+  } finally { clearTimeout(t); }
+}
 async function fetchHost(h) {
-  const r = await fetch(h + '/' + T + '-list/json?poll=1&since=13h', { cache: 'no-store' });
-  if (!r.ok) throw new Error(r.status);
-  const by = {};
-  (await r.text()).split('\n').filter(Boolean).forEach(line => {
-    try { const m = JSON.parse(line); if (m.event !== 'message') return; const e = JSON.parse(m.message); if (e.t === 'kwq') { takeQ(e.ts, e.q); return; } if (e.t === 'lnfail') { lnFail(e); return; } if (e.t === 'health') { if (!health || e.ts > health.ts) health = e; return; } if (e.t !== 'snap') return;
-      (by[e.ts] = by[e.ts] || { c: e.c, parts: {} }).parts[e.i] = e.x; } catch (e) {}
-  });
-  const ts = Object.keys(by).map(Number).sort((a, b) => b - a).find(t => Object.keys(by[t].parts).length === by[t].c);
-  return ts ? { ts, items: [].concat(...Array.from({ length: by[ts].c }, (_, i) => by[ts].parts[i])) } : null;
+  const from = snap ? snap.ts : 0;
+  for (const min of [10, 70, 780]) {   // Mac 每小時至少重貼一次整份，通常 70 分鐘內一定有
+    let best = null; const by = {};
+    (await getLines(h, min + 'm')).forEach(l => { const g = feed(by, l); if (g && (!best || g.ts > best.ts)) best = g; });
+    if (best) return best;
+    if (from > Date.now() / 1000 - min * 60) return null;   // 手上這份就在這段時間內，沒有更新的
+  }
+  return null;
 }
 // 12-06 使用者：看不懂現在哪台跑哪一版。從同步頻道讀每台手機最新的心跳，寫成「誰｜在做什麼｜幾分鐘前｜腳本版本（是不是最新）」
 const SRC = 'https://raw.githubusercontent.com/JJptt1980/userscripts/main/coupang-30pct.user.js';
@@ -344,24 +365,46 @@ function renderLine() {
   $('lrows').innerHTML = html + '<button class="btn" onclick="load(true)">重新檢查</button>';
   if (bad.length) $('line').open = true;
 }
+function takeSnap(best) {   // 比手上新才換
+  if (!best || (snap && !best.local && best.ts < snap.ts)) return;
+  if (MAC && !best.local && snap && snap.local) return;   // Mac 版：本機清單是最新的，一律用它
+  snap = best; ST.set('cpl_snap', snap);
+  const now = Date.now(), keys = new Set(snap.items.map(x => x.k));   // 新清單裡已經沒有、或超過一天的「不要」紀錄就丟掉
+  Object.keys(removed).forEach(k => { if (!keys.has(k)) delete removed[k]; });
+  const re = resync(snap.items, removed, snap.ts * 1000);
+  re.back.forEach(k => { delete removed[k]; });
+  ST.set('cpl_removed', removed);
+  if (re.again.length && now - lastAgain > 5 * 6e4) { lastAgain = now; resendGone(re.again); }
+}
+let loading = 0;
 async function load(manual) {
   if (manual) { $('itxt').textContent = '更新中…'; }
-  loadDev();
   if (!T) { render(); return; }
-  const got = (await Promise.all([...HOSTS.map(h => fetchHost(h).catch(() => undefined)), localSnap().catch(() => undefined)]));
-  const ok = got.filter(g => g !== undefined);
-  failed = !ok.length;
-  const best = ok.filter(Boolean).sort((a, b) => (b.local || 0) - (a.local || 0) || b.ts - a.ts)[0];   // Mac 版：本機清單是最新的，一律用它
-  if (best && (best.local || !snap || best.ts >= snap.ts)) {
-    snap = best; ST.set('cpl_snap', snap);
-    const now = Date.now(), keys = new Set(snap.items.map(x => x.k));   // 新清單裡已經沒有、或超過一天的「不要」紀錄就丟掉
-    Object.keys(removed).forEach(k => { if (!keys.has(k)) delete removed[k]; });
-    const re = resync(snap.items, removed, snap.ts * 1000);
-    re.back.forEach(k => { delete removed[k]; });
-    ST.set('cpl_removed', removed);
-    if (re.again.length && now - lastAgain > 5 * 6e4) { lastAgain = now; resendGone(re.again); }
-  }
-  render(); renderLine(); renderQ();
+  if (loading && Date.now() - loading < 60000) return;
+  loading = Date.now();
+  let ok = 0;
+  const show = () => { render(); renderLine(); renderQ(); };
+  const one = p => p.then(g => { ok++; failed = false; takeSnap(g); show(); }, () => {});   // 先回來的先畫，不等慢的
+  try {
+    if (MAC) { const n = ok; await one(localSnap()); if (ok === n && snap) snap.local = 0; }   // 本機讀不到就改用轉信站的
+    await Promise.all(HOSTS.map(h => one(fetchHost(h))));
+    failed = !ok; show();
+  } finally { loading = 0; }
+  loadDev();   // 各台狀態資料比較大，清單畫好才抓
+  // 送過 LINE 的如果沒傳出去，通知可能在比較早的紀錄裡：開頁時在背景補看一次，不擋畫面
+  if (!deep && Object.values(lined).some(t => Date.now() - t < 13 * 36e5)) { deep = true; getLines(HOSTS[0], '13h').catch(() => getLines(HOSTS[1], '13h')).then(ls => ls.forEach(l => { if (l.includes('lnfail')) feed({}, l); }), () => {}); }
+}
+let deep = false;
+// 畫面開著時接著聽，Mac 一貼出新清單就進來，不用等下一分鐘
+let live = [];
+function listen() {
+  live.forEach(s => s.close()); live = [];
+  if (!T || MAC || document.hidden || typeof EventSource === 'undefined') return;
+  live = HOSTS.map(h => {
+    const by = {}, s = new EventSource(h + '/' + T + '-list/sse?since=1m');
+    s.onmessage = e => { const g = feed(by, e.data); if (g && (!snap || g.ts > snap.ts)) { failed = false; takeSnap(g); render(); renderLine(); renderQ(); } };
+    return s;
+  });
 }
 // 12-17 使用者「數字跟清單對不上」：12-16 22:24 清掉的 4 樣 Mac 沒收到，手機藏著、Mac 一直算在數字裡，滿 24 小時還會跑回來。
 // 清掉之後又重新找到的（x.t 比清掉晚）→ 照常顯示；清掉超過 2 分鐘、新清單裡卻還在的 → 再送一次刪除，直到 Mac 刪掉為止。
@@ -453,13 +496,13 @@ async function clearAll(items) {
 }
 $('undo').onclick = () => { if (pending) { clearTimeout(pending.timer); pending = null; render(); } if (qpend) { clearTimeout(qpend.timer); qpend = null; renderQ(); } $('toast').style.display = 'none'; };
 addEventListener('pagehide', () => { flush(); qflush(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); qflush(); } else load(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); qflush(); } else load(); listen(); });
 // 網址 # 後面的頻道名字要留著：iPhone「加入主畫面」會用目前網址，主畫面 App 的儲存空間跟 Safari 分開
 let py = -1;
 addEventListener('touchstart', e => { py = scrollY <= 0 ? e.touches[0].clientY : -1; }, { passive: true });
 addEventListener('touchmove', e => { if (py < 0) return; const d = e.touches[0].clientY - py; $('ptr').style.height = Math.max(0, Math.min(48, d / 2)) + 'px'; }, { passive: true });
 addEventListener('touchend', () => { if (py >= 0 && parseInt($('ptr').style.height) >= 40) load(true); py = -1; $('ptr').style.height = '0'; });
-render(); load(); setInterval(() => { if (!document.hidden && !pending) load(); }, 60000);
+render(); load(); listen(); setInterval(() => { if (!document.hidden && !pending) load(); }, 60000);
 // 12-17 使用者「要更新按鈕」：只在 Android 清單 App 裡（有 window.CPL）顯示，按了由 App 查新版並下載
 if (window.CPL) { const u = $('upd'); u.hidden = false; try { u.textContent = 'App ' + CPL.version() + '・檢查更新'; } catch (e) {} u.onclick = () => CPL.update(); }
 </script></body></html>
