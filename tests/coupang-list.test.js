@@ -55,6 +55,7 @@ check(two('券後價 $1,297', 1480).includes('圖上價 <b>$1,297</b> 便宜 $18
 const ruleHtml = (rule) => { const els = run(code, ITEMS, { CPL: { list: () => JSON.stringify({ t: 'list', items: ITEMS, rule }), gone() {} } }); return els.ctx.document.getElementById('rrows').innerHTML; };
 check(/4 分以上自動傳，每小時最多 5 則；滿了只傳 5 分以上/.test(ruleHtml({ line_min: 4, line_max_h: 5, line_over: 5, line_hour: 2 })) && /不限則數/.test(ruleHtml({ line_min: 3, line_max_h: 0, line_over: 5, line_hour: 0 })), '傳 LINE 規則照 Mac 回報的顯示');
 
+check(run(code, [{ k: 'https://coupa.ng/n', name: '沒商品圖', kw: 'LINE 群', who: 'LINE 群', t: now, th: 'data:image/jpeg;base64,AA' }]).get().list.includes('src="data:image/jpeg;base64,AA"'), '讀不到商品圖時用版主的圖');
 const told = [], cl = run(code, ITEMS, { CPL: { list: () => JSON.stringify({ t: 'list', items: ITEMS }), gone() {}, shown: n => told.push(n) } });
 vm.runInContext('clearAll(snap.items)', cl.ctx);
 check(told[0] === 0, '按全部清掉：當下就告訴 App 剩 0 樣（小工具馬上變 0）');

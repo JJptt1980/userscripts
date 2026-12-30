@@ -74,7 +74,7 @@ summary.ld{color:var(--sub)} summary.ld::before{content:"";width:16px;height:16p
 .m{color:var(--sub);font-size:12.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .b{font-size:11px;line-height:20px;border-radius:10px;padding:0 7px}
 .b5{background:#067a3a;color:#fff}.b4{background:#d3f0dd;color:#05602e}.b3{background:#ffe3bd;color:#7a3a00}.b1{background:#e3e6ec;color:#454b57}   /* Muse：紅色只給價格和刪除，分數用綠橘灰 */
-.bs{flex:none;display:grid;gap:4px}button.ln,button.x{width:62px;min-height:44px;border:0;border-radius:14px;background:var(--card);box-shadow:var(--up1);font:inherit;font-size:15px;padding:0 4px}button.ln{background:#067a3a;color:#fff;font-weight:700;padding:0}button.ln:disabled{background:var(--card);box-shadow:var(--in);color:var(--sub);font-weight:400}button.x{color:var(--sub)}
+.bs{flex:none;display:grid;gap:4px}button.ln,button.x{width:62px;min-height:44px;border:0;border-radius:14px;background:var(--card);box-shadow:var(--up1);font:inherit;font-size:15px;padding:0 4px}button.ln{font-size:14px;white-space:nowrap;background:#067a3a;color:#fff;font-weight:700;padding:0}button.ln:disabled{background:var(--card);box-shadow:var(--in);color:var(--sub);font-weight:400}button.x{color:var(--sub)}
 button{transition:transform .15s}button:active{transform:scale(.97);box-shadow:var(--in)!important}
 .tip{display:flex;flex-wrap:wrap;gap:2px 4px;font-size:13px;margin:1px 0}.tip span{line-height:24px;border-radius:8px;padding:0 6px;color:var(--sub);white-space:nowrap;box-shadow:inset 0 0 0 1px var(--line)}.tip b{font-size:15px}.tip .ok{background:var(--gbg);color:var(--grn);box-shadow:none}.tip small{font-size:11px;align-self:center;color:var(--sub)}.two1 .n{-webkit-line-clamp:1}
 #toast{position:fixed;left:16px;right:16px;max-width:568px;margin:0 auto;bottom:calc(16px + env(safe-area-inset-bottom));background:rgba(29,29,31,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;border-radius:12px;padding:8px 8px 8px 16px;display:none;align-items:center;justify-content:space-between;gap:8px;font-size:15px}
@@ -139,7 +139,8 @@ function card(x) {
     const z = x.p && x.o ? (x.p / x.o * 10).toFixed(1) + ' 折' : '';
     const sc = x.score == null ? '' : '<span class="b b' + (x.score >= 5 ? 5 : x.score >= 3 ? x.score : 1) + '">轉賣 ' + x.score + ' 分</span>';
     const href = /^https?:/.test(x.k) ? esc(x.k) : 'https://www.tw.coupang.com/vp/products/' + encodeURIComponent(x.k);
-    const pic = x.img ? '<img src="' + esc(x.img) + '" loading="lazy" alt="" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'ni\'}))">' : '<div class="ni"></div>';
+    const src = x.img || x.th || (x.pimg && x.pe * 1000 > Date.now() ? x.pimg : '');   // 酷澎擋住 Mac 讀不到商品圖時，用版主貼的圖
+    const pic = src ? '<img src="' + esc(src) + '" loading="lazy" alt="" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'ni\'}))">' : '<div class="ni"></div>';
     const org = x.pimg && x.pe * 1000 > Date.now();   // 版主原圖還在（只放 3 小時）→ 點縮圖看原圖，不另外佔一顆按鈕
     const tip = prices(x), grp = x.who === 'LINE 群' || x.kw === 'LINE 群';
     return '<div class="c' + (x.tip && x.p2 && yuan(x.tip) !== +x.p2 ? ' two1' : '') + '">' + (org ? '<button class="pi ph" data-u="' + esc(x.pimg) + '" aria-label="看原圖">' + pic + sc + '</button>' : '') + '<a href="' + href + '">' + (org ? '' : '<div class="ph">' + pic + sc + '</div>') +
