@@ -26,7 +26,7 @@ function run(src, items, extra) {
     location: { hash: '', href: 'https://jjptt1980.github.io/userscripts/coupang-list/', search: '' },
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
     document: { getElementById: el, querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, hidden: false, createElement: () => el('x' + Math.random()) },
-    navigator: { userAgent: 'test' }, fetch: () => Promise.reject(new Error('離線測試')),
+    history: { state: null, pushState() {}, back() {} }, navigator: { userAgent: 'test' }, fetch: () => Promise.reject(new Error('離線測試')),
     setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, addEventListener() {}, matchMedia: () => ({ matches: false }),
     scrollY: 0, innerHeight: 800,
   };
@@ -46,9 +46,14 @@ check(cards === ITEMS.length, `每一樣都畫成卡片（${cards}/${ITEMS.lengt
 check(!a.list.includes('顯示不完整') && !a.info.includes('⚠️'), '沒有任何一樣出錯');
 if (process.env.GUARD) { console.log(fail ? `\n${fail} 項沒過` : '\n全部通過'); process.exit(fail ? 1 : 0); }
 check(a.list.includes('PTT Steam 板限免'), 'PTT 限免寫「PTT Steam 板限免」');
-check(a.list.includes('LINE 群分享的連結') && a.list.includes('建議價 $168'), 'LINE 社群連結和建議價有顯示');
-check(a.list.includes('3.0 折') && a.list.includes('原圖'), '酷澎折數、原圖按鈕有顯示');
+check(a.list.includes('LINE 社群・') && a.list.includes('圖上價 <b>$168</b>') && a.list.includes('7元/罐'), 'LINE 社群連結和圖片價有顯示');
+check(a.list.includes('3.0 折') && a.list.includes('看原圖'), '酷澎折數、原圖按鈕有顯示');
 check(!a.list.includes('<b>怪字</b>'), '商品名稱裡的 HTML 有被擋掉');
+
+const two = (tip, p2) => run(code, [{ k: 'https://coupa.ng/z', name: '兩個價格', kw: 'LINE 群', who: 'LINE 群', t: now, tip, p2 }]).get().list;
+check(two('券後價 $1,297', 1480).includes('圖上價 <b>$1,297</b> 便宜 $183') && two('$90', 80).includes('連結價 <b>$80</b> 便宜 $10') && two('$90', 90).includes('兩邊同價 <b>$90</b>') && two('', 90).includes('連結價 <b>$90</b>'), '圖片價和連結價都寫、標出便宜的');
+const ruleHtml = (rule) => { const els = run(code, ITEMS, { CPL: { list: () => JSON.stringify({ t: 'list', items: ITEMS, rule }), gone() {} } }); return els.ctx.document.getElementById('rrows').innerHTML; };
+check(/4 分以上自動傳，每小時最多 5 則；滿了只傳 5 分以上/.test(ruleHtml({ line_min: 4, line_max_h: 5, line_over: 5, line_hour: 2 })) && /不限則數/.test(ruleHtml({ line_min: 3, line_max_h: 0, line_over: 5, line_hour: 0 })), '傳 LINE 規則照 Mac 回報的顯示');
 
 const broken = code.replace('function card(x) {', "function card(x) { if (x.boom) throw new Error('boom');");
 const b = run(broken, [...ITEMS, { k: 'https://x/boom', name: '壞掉的一樣', boom: 1, t: now }]).get();
@@ -99,7 +104,7 @@ check(b.info.includes('⚠️'), '弄壞一樣：上面寫出錯了');
   const web = { atob, Blob, Response, DecompressionStream, Uint8Array };
   const y = run(code, [], { ...slow, ...web, fetch: u => u.includes('-list') ? Promise.resolve({ ok: true, text: async () => zs }) : Promise.reject(new Error('x')) });
   await new Promise(r => setTimeout(r, 300));
-  check(cnt(y) === ITEMS.length && /2 個/.test(y.ctx.document.getElementById('qsum').textContent), `壓縮的清單解得開（${cnt(y)}/${ITEMS.length} 樣），排隊的字也到`);
+  check(cnt(y) === ITEMS.length && /2 字/.test(y.ctx.document.getElementById('qsum').textContent), `壓縮的清單解得開（${cnt(y)}/${ITEMS.length} 樣），排隊的字也到`);
   now2 = null; es2[0].onmessage({ data: msg({ t: 'snap', ts: ts + 999, i: 0, c: 1, x: [ITEMS[2]] }) });
   check(cnt(h) === 1, 'Mac 連不上：自動改用轉信站');
   console.log(fail ? `\n${fail} 項沒過` : '\n全部通過');

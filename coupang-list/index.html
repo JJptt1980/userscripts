@@ -5,70 +5,78 @@
 <title>酷澎清單</title>
 <style>
 @font-face{font-family:JJ;src:url(jj-sans-400.woff2) format("woff2");font-display:swap}
-:root{--bg:#f5f5f7;--card:#fff;--fg:#1d1d1f;--sub:#6e6e73;--red:#d70015;--org:#c93400;--grn:#248a3d;--line:#e5e5ea;--blue:#0071e3}
-@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#f5f5f7;--sub:#a1a1a6;--red:#ff453a;--org:#ff9f0a;--grn:#30d158;--line:#38383a;--blue:#0a84ff}}
+:root{--bg:#e9ecf1;--card:#e9ecf1;--fg:#1c1e24;--sub:#545b68;--red:#c81e1e;--org:#b45309;--grn:#067a3a;--line:#d5dae3;--blue:#0066d6;--gbg:#e2f3e8;--glass:rgb(233 236 241/82%);--edge:rgb(255 255 255/55%);
+--hi:#fff;--lo:#c6cbd6;--up:6px 6px 12px var(--lo),-6px -6px 12px var(--hi);--up1:4px 4px 8px var(--lo),-4px -4px 8px var(--hi);--in:inset 3px 3px 6px var(--lo),inset -3px -3px 6px var(--hi)}
+@media (prefers-color-scheme:dark){:root{--bg:#20242c;--card:#20242c;--fg:#f2f4f8;--sub:#b9c0cc;--red:#ff7a72;--org:#ffb340;--grn:#5fd68b;--line:#363c47;--blue:#5eb0ff;--gbg:#173a26;--glass:rgb(32 36 44/82%);--edge:rgb(255 255 255/6%);--hi:#2c313b;--lo:#14171d}}
 *{box-sizing:border-box}
 html{background:var(--bg)}
-body{margin:0 auto;max-width:600px;padding:2px 16px calc(96px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);font:16px/1.4 JJ,-apple-system,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
+body{margin:0 auto;max-width:600px;padding:0 16px calc(96px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);font:16px/1.4 JJ,-apple-system,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
 header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 h1{font-size:20px;margin:0;font-weight:700;line-height:1.2}
-.hd{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+/* 12-30 使用者：標題和「全部清掉」永遠在最上面 */
+.hd{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:5;background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border-bottom:.5px solid var(--line);margin:0 -16px;padding:calc(4px + env(safe-area-inset-top)) 16px 4px}
 /* 12-10 使用者：上面縮到四分之一畫面 → 通知線路和排隊的字並排；展開的那個佔整排 */
-.two{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:4px}.two details.box{margin:0;min-width:0}.two details[open]{grid-column:1/-1}
+.two{display:grid;grid-template-columns:1fr .95fr 1.15fr;gap:8px;margin:4px 0 10px}.two details.box{margin:0;min-width:0}
+/* 12-30 Muse：展開不要擠掉商品 → 從底下滑上來的卡片，點外面就收 */
+.box .rows{position:fixed;left:0;right:0;bottom:0;z-index:31;max-width:600px;margin:0 auto;max-height:78vh;overflow:auto;overscroll-behavior:contain;background:var(--card);border-radius:24px 24px 0 0;padding:8px 16px calc(24px + env(safe-area-inset-bottom))!important;font-weight:400;white-space:normal;animation:su .28s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes su{from{transform:translateY(40%);opacity:0}}
+.sh{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-8px;z-index:2;background:var(--card);padding:4px 0;color:var(--fg);font-size:17px;font-weight:700}
+#shade{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45)}#shade[hidden]{display:none}.in{display:grid;gap:8px}
 .two summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hd header{gap:8px}
 .hr{display:flex;align-items:center;gap:16px}
 #sum{color:var(--sub);font-size:13px}
-#clr{min-height:36px;padding:0 4px;border:0;background:none;color:var(--sub);font:inherit;font-size:13px;white-space:nowrap}
+#clr{min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--card);box-shadow:var(--up1);color:var(--red);font:inherit;font-size:15px;font-weight:600;white-space:nowrap;flex:none}
 #clr[hidden]{display:none}
 #appv{text-align:center;margin:24px 0 8px}#upd{min-height:44px;padding:0 16px;border:0;background:none;color:var(--sub);font:inherit;font-size:13px}   /* 12-17：從標題列移到頁尾，標題列不再被擠爆 */
 #itxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #upd[hidden]{display:none}
-.lm{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}.seg{display:flex;gap:4px}.seg button{min-width:40px;min-height:40px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:16px}.seg button.on{background:#0a84ff;color:#fff;font-weight:600}
+/* 12-30 傳 LINE 規則：一句話一列，選項是凹槽裡凸起的按鈕 */
+.ru{display:grid;gap:4px;color:var(--fg);font-size:15px}.ru+.ru{margin-top:8px}.seg{display:flex;gap:4px;padding:4px;border-radius:14px;box-shadow:var(--in)}.seg button{flex:1;min-width:0;min-height:44px;border:0;border-radius:10px;background:none;color:var(--fg);font:inherit;font-size:15px;padding:0 2px}.seg button.on{background:#0066d6;color:#fff;font-weight:700}
+.st{display:flex;align-items:center;gap:8px}.st b{min-width:72px;text-align:center;font-size:20px}.st button{width:52px;min-height:44px;border:0;border-radius:14px;background:var(--card);box-shadow:var(--up1);color:var(--fg);font:inherit;font-size:22px}.ru small{color:var(--sub);font-size:13px}
+.rnow{color:var(--fg);font-size:15px;font-weight:600}
 #info{color:var(--sub);font-size:13px;margin:0;min-height:36px;flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px}
 #info.bad{color:var(--red)}
-#info button,.btn{min-height:44px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:15px;padding:0 16px}
-h2{font-size:15px;color:var(--sub);margin:24px 0 8px;font-weight:600}
-details.box{background:var(--card);border-radius:10px;padding:0 12px;font-size:14px;margin-bottom:4px}
-details.box summary{min-height:34px;display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;font-weight:600}
+#info button,.btn{min-height:44px;border:0;border-radius:12px;background:var(--card);box-shadow:var(--up1);color:var(--fg);font:inherit;font-size:15px;padding:0 16px}
+h2{font-size:13px;color:var(--sub);margin:4px 0 4px;font-weight:600;line-height:1.3}
+details.box{background:var(--card);border:1px solid var(--edge);border-radius:14px;box-shadow:var(--up1);padding:0 8px;font-size:14px}
+details.box summary{min-height:44px;display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;list-style:none;cursor:pointer;font-weight:600}
 details.box summary::-webkit-details-marker{display:none}
 details.box summary::after{content:"›";margin-left:auto;color:var(--sub);transition:transform .25s}
-details.box[open] summary::after{transform:rotate(90deg)}
 details.box .rows{padding:0 0 16px;display:grid;gap:8px;color:var(--sub);font-size:15px}
-details#q[open] summary{position:sticky;top:0;background:var(--card);z-index:2}
 summary.ld{color:var(--sub)} summary.ld::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--sub);animation:sp .8s linear infinite;flex:none}
 @keyframes sp{to{transform:rotate(360deg)}}
-#qf,#qn{width:100%;min-height:44px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:15px;padding:0 12px}
+#qf,#qn{width:100%;min-height:44px;border:0;border-radius:12px;background:var(--card);box-shadow:var(--in);color:var(--fg);font:inherit;font-size:15px;padding:0 12px}
 .qr{position:relative;overflow:hidden;border-bottom:1px solid var(--line);min-height:48px;color:var(--fg);font-size:15px}
 .qr span{display:flex;align-items:center;min-height:48px;overflow-wrap:anywhere;transition:padding .2s}
 .qr.sw span{padding-right:88px}
 .qr em{font-style:normal;flex:1;min-width:0}.qz{flex:none;margin-left:8px;min-height:36px;border:0;border-radius:8px;background:var(--line);color:var(--sub);font:inherit;font-size:14px;padding:0 6px}.qz.on{background:#0a84ff;color:#fff}
 /* 12-08 使用者：字留在原位，只讓刪除鈕出現 */
-.qr button{position:absolute;right:0;top:6px;bottom:6px;width:80px;border:0;border-radius:10px;background:var(--red);color:#fff;font:inherit;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
+.qr button{position:absolute;right:0;top:2px;bottom:2px;width:80px;border:0;border-radius:10px;background:var(--red);color:#fff;font:inherit;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
 .qr.sw button{opacity:1;pointer-events:auto}
 .qa{display:flex;gap:8px}.qa input{flex:1;min-width:0}
 .qhint{font-size:15px;color:var(--sub)}
 #line .r{color:var(--red)} .dot{width:10px;height:10px;border-radius:50%;background:var(--grn);flex:none} .dot.bad{background:var(--red)} #line .fix{color:var(--fg);font-size:15px;margin-left:24px}
 #top{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));min-width:44px;min-height:44px;border:0;border-radius:22px;background:rgba(127,127,127,.25);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:var(--fg);font:inherit;font-size:15px;padding:0 16px;display:none}
-#dev,#lg{display:grid;gap:4px;margin-bottom:4px}
-/* 12-17 使用者：上方狀態區「縮小成 30%」→ 一列一列改成小膠囊、自動排兩三行 */
-#stat{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px}#dev,#lg{display:contents}
-.d{background:var(--card);border-radius:8px;padding:2px 8px;min-height:24px;display:flex;align-items:center;gap:4px;font-size:12px;max-width:100%}
-.d b{font-weight:600}.d .w{min-width:0;max-width:10em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d .s{color:var(--sub);font-size:11px;white-space:nowrap}
-.d.org .w{color:var(--org)} .d.bad .w{color:var(--red)}
-.c{display:flex;gap:16px;align-items:center;background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px;transition:opacity .25s,transform .25s}
+/* 12-30 使用者：「device 排版可以更精簡」→ 全部裝置一行，燈號＋名字＋在做什麼 */
+#dev{display:flex;gap:10px;min-height:20px;margin-top:2px;font-size:12.5px;overflow:hidden;margin:0}
+.d{display:flex;align-items:center;gap:4px;min-width:0;flex:0 1 auto;white-space:nowrap}.d i{width:8px;height:8px;border-radius:50%;background:var(--grn);flex:none}
+.d b{font-weight:600;flex:none}.d .w{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--sub)}
+.d.org i{background:var(--org)}.d.org .w{color:var(--org)}.d.bad i{background:var(--red)}.d.bad .w{color:var(--red)}
+#lg{font-size:12.5px;color:var(--sub);line-height:1.4;margin-bottom:2px}#lg b{color:var(--fg);font-weight:600}
+.c{display:flex;gap:10px;align-items:center;min-height:100px;background:var(--card);border:1px solid var(--edge);border-radius:18px;box-shadow:var(--up);padding:3px 8px 3px 10px;margin-bottom:10px;transition:opacity .25s,transform .25s}
 .c.gone{opacity:0;transform:translateX(-40px)}
-.c a{display:flex;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none}
-.c .ni{width:80px;height:80px;border-radius:8px;flex:none;background:var(--line);display:grid;place-items:center}.c img{width:80px;height:80px;object-fit:cover;border-radius:8px;flex:none;background:var(--line)}
-.t{min-width:0;display:grid;gap:4px}
-.n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:16px;font-weight:600;line-height:1.3}
-.p{font-size:17px}.p b{color:var(--red);font-weight:700} .p s{color:var(--sub);font-size:13px;margin-left:4px}
-.m{color:var(--sub);font-size:13px}
-.b{justify-self:start;font-size:13px;border-radius:6px;padding:2px 8px}
-.hot{background:#ffe1e0;color:#b00}.mid{background:#fff2cc;color:#7a5b00}.low{background:var(--line);color:var(--sub)}
-@media (prefers-color-scheme:dark){.hot{background:#4a1512;color:#ff8a80}.mid{background:#3d3100;color:#ffd60a}}
-.bs{flex:none;display:grid;gap:8px}button.ln{min-width:64px;min-height:44px;border:0;border-radius:10px;background:#06c755;color:#fff;font:inherit;font-size:15px;font-weight:600}button.ln:disabled{background:var(--line);color:var(--sub);font-weight:400}
-.tip{font-size:15px;font-weight:600;color:var(--red);margin-top:2px}
-button.x{flex:none;min-width:64px;min-height:44px;border:0;border-radius:10px;background:var(--line);color:var(--fg);font:inherit;font-size:15px}
+.c a{display:flex;gap:10px;align-items:center;flex:1;min-width:0;color:inherit;text-decoration:none}
+.c .ni,.c img{width:80px;height:80px;border-radius:12px;flex:none;background:var(--line)}.ph{position:relative;flex:none;height:80px}.ph .b{position:absolute;left:3px;bottom:3px;margin:0}.pi .b{bottom:auto;top:3px}.c .ni{display:grid;place-items:center}.c img{object-fit:cover;display:block}
+.c .pi{position:relative;flex:none;border:0;padding:0;background:none;border-radius:10px;font:inherit}.c .pi::after{content:"看原圖";position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.72);color:#fff;font-size:12px;line-height:20px;border-radius:0 0 12px 12px}
+.t{min-width:0;display:grid;gap:1px}
+.n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;font-weight:600;line-height:1.25}
+.p{font-size:17px;font-weight:700;line-height:1.3;white-space:nowrap}.p b{color:var(--red);font-weight:700} .p s{color:var(--sub);font-weight:400;font-size:13px;margin-left:4px}
+.m{color:var(--sub);font-size:12.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b{font-size:11px;line-height:20px;border-radius:10px;padding:0 7px}
+.b5{background:#067a3a;color:#fff}.b4{background:#d3f0dd;color:#05602e}.b3{background:#ffe3bd;color:#7a3a00}.b1{background:#e3e6ec;color:#454b57}   /* Muse：紅色只給價格和刪除，分數用綠橘灰 */
+.bs{flex:none;display:grid;gap:4px}button.ln,button.x{width:62px;min-height:44px;border:0;border-radius:14px;background:var(--card);box-shadow:var(--up1);font:inherit;font-size:15px;padding:0 4px}button.ln{background:#067a3a;color:#fff;font-weight:700;padding:0}button.ln:disabled{background:var(--card);box-shadow:var(--in);color:var(--sub);font-weight:400}button.x{color:var(--sub)}
+button{transition:transform .15s}button:active{transform:scale(.97);box-shadow:var(--in)!important}
+.tip{display:flex;flex-wrap:wrap;gap:2px 4px;font-size:13px;margin:1px 0}.tip span{line-height:24px;border-radius:8px;padding:0 6px;color:var(--sub);white-space:nowrap;box-shadow:inset 0 0 0 1px var(--line)}.tip b{font-size:15px}.tip .ok{background:var(--gbg);color:var(--grn);box-shadow:none}.tip small{font-size:11px;align-self:center;color:var(--sub)}.two1 .n{-webkit-line-clamp:1}
 #toast{position:fixed;left:16px;right:16px;max-width:568px;margin:0 auto;bottom:calc(16px + env(safe-area-inset-bottom));background:rgba(29,29,31,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;border-radius:12px;padding:8px 8px 8px 16px;display:none;align-items:center;justify-content:space-between;gap:8px;font-size:15px}
 #toast button{border:0;background:none;color:#0a84ff;font:inherit;font-weight:600;min-height:44px;padding:0 8px}
 #toast button.danger{color:#ff453a}
@@ -82,7 +90,7 @@ button.x{flex:none;min-width:64px;min-height:44px;border:0;border-radius:10px;ba
 #nno{min-width:200px;min-height:64px;border:0;border-radius:16px;background:#3a3a3c;color:#f5f5f7;font:inherit;font-size:24px;font-weight:600}
 .empty{color:var(--sub);text-align:center;margin:0;display:grid;gap:16px;justify-items:center;align-content:center;font-size:15px;flex:1}
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}#list{flex:1;display:flex;flex-direction:column}
-.sk{background:var(--card);border-radius:12px;height:104px;margin-bottom:12px;position:relative;overflow:hidden}
+.sk{background:var(--card);border-radius:18px;box-shadow:var(--up);height:100px;margin-bottom:10px;position:relative;overflow:hidden}
 .sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(127,127,127,.12),transparent);animation:sh 1.2s infinite}
 @keyframes sh{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 #ptr{height:0;overflow:hidden;text-align:center;color:var(--sub);font-size:13px;transition:height .2s}
@@ -91,10 +99,12 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}#list
 <div id="ptr">放開重新整理</div>
 <div class="hd"><header><h1>酷澎清單</h1><span id="sum"></span></header>
 <div id="info"><span id="itxt"></span><button id="clr" hidden>全部清掉</button></div></div>
-<div class="two"><details id="line" class="box"><summary id="lsum" class="ld">通知線路 檢查中…</summary><div class="rows" id="lrows"></div></details>
-<details id="q" class="box"><summary id="qsum" class="ld">排隊的字 讀取中…</summary><div class="rows"><div class="qhint">點一下或往左滑可刪除；新增的字排在最前面</div><div class="qa"><input id="qn" class="qin" placeholder="新增要搜的字（可用逗號一次加多個）"><button class="btn" id="qadd">新增</button></div><input id="qf" class="qin" type="search" placeholder="找排隊的字"><div id="qrows"></div><button class="btn" id="qmore" hidden></button><button class="btn" id="qclose">收起</button></div></details>
-</div>
 <div id="stat"><div id="dev"></div><div id="lg"></div></div>
+<div class="two"><details id="line" class="box"><summary id="lsum" class="ld">檢查中…</summary><div class="rows"><div class="sh">通知線路<button class="btn" data-shut>完成</button></div><div class="in" id="lrows"></div></div></details>
+<details id="q" class="box"><summary id="qsum" class="ld">排隊 讀取中…</summary><div class="rows"><div class="sh">排隊的字<button class="btn" data-shut>完成</button></div><div class="qhint">點一下或往左滑可刪除；新增的字排在最前面</div><div class="qa"><input id="qn" class="qin" placeholder="新增要搜的字（可用逗號一次加多個）"><button class="btn" id="qadd">新增</button></div><input id="qf" class="qin" type="search" placeholder="找排隊的字"><div id="qrows"></div><button class="btn" id="qmore" hidden></button></div></details>
+<details id="rule" class="box"><summary id="rsum">傳 LINE 規則</summary><div class="rows"><div class="sh">傳 LINE 規則<button class="btn" data-shut>完成</button></div><div class="in" id="rrows"></div></div></details>
+</div>
+<div id="shade" hidden></div>
 <button id="top">↑ 回到頂部</button>
 <main id="list"></main>
 <div id="appv"><button id="upd" hidden>檢查 App 更新</button></div>
@@ -117,20 +127,28 @@ let names = ST.get('cpl_names', {});   // 裝置代號 → 名字（從心跳學
 const whoName = w => /^(phone|pc|app)-/.test(String(w)) ? (names[w] || '其他裝置') : String(w || '');
 const ago = t => { const m = Math.round((Date.now() / 1000 - t) / 60); return !t ? '還沒有' : m < 1 ? '剛剛' : m < 60 ? m + ' 分鐘前' : Math.round(m / 60) + ' 小時前'; };
 const dayLabel = t => { const d = new Date(t * 1000), n = new Date(); const diff = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); return diff === 0 ? '今天' : diff === 1 ? '昨天' : (d.getMonth() + 1) + '/' + d.getDate(); };
+// 12-30 使用者：社群常有兩個價格——版主截圖上的（圖片價）和連結點進去的（連結價），兩個都寫，標出便宜的
+const yuan = t => { const m = String(t || '').match(/\$\s*([\d,]+)/); return m ? +m[1].replace(/,/g, '') : 0; };
+function prices(x) {
+  const a = yuan(x.tip), b = +x.p2 || 0, $$ = n => '$' + n.toLocaleString();
+  const pill = (t, n, ok, more) => '<span' + (ok ? ' class="ok"' : '') + '>' + t + ' <b>' + $$(n) + '</b>' + (more || '') + '</span>', d = a && b && a !== b ? ' 便宜 ' + $$(Math.abs(a - b)) : '';
+  const h = a && a === b ? pill('兩邊同價', a, 1) : (a ? pill('圖上價', a, !b || a < b, a < b ? d : '') : x.tip ? '<span>' + esc(x.tip) + '</span>' : '') + (b ? pill('連結價', b, !a || b < a, b < a ? d : '') : '');
+  return h || x.note ? '<div class="tip">' + h + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</div>' : '';
+}
 function card(x) {
     const z = x.p && x.o ? (x.p / x.o * 10).toFixed(1) + ' 折' : '';
-    const sc = x.score == null ? '' : '<span class="b ' + (x.score >= 4 ? 'hot' : x.score === 3 ? 'mid' : 'low') + '">轉賣 ' + x.score + ' 分' + (x.score >= 4 && !x.ln ? '・已傳 LINE' : '') + '</span>';
-    return '<div class="c"><a href="' + (/^https?:/.test(x.k) ? esc(x.k) : 'https://www.tw.coupang.com/vp/products/' + encodeURIComponent(x.k)) + '">' +
-      (x.img ? '<img src="' + esc(x.img) + '" loading="lazy" alt="" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'ni\'}))">' : '<div class="ni"></div>') + '<div class="t"><div class="n">' + esc(x.name) + '</div>' +
-      (x.p ? '<div class="p"><b>' + z + '</b> $' + x.p.toLocaleString() + ' <s>$' + (x.o || 0).toLocaleString() + '</s></div>' : '<div class="p">' + (x.kw === 'Steam 限免' ? 'PTT Steam 板限免，點開看怎麼領' : 'LINE 群分享的連結') + '</div>') +   // 12-21 PTT Steam 限免也進清單
-      // 12-19 使用者：社群版主截圖上的價格（建議價）要看得到，不然點進去酷澎價格常跳，不知道多少錢可以買
-      (x.tip || x.note ? '<div class="tip">建議價 ' + esc([x.tip, x.note].filter(Boolean).join('　')) + '</div>' : '') +
-      '<div class="m">' + esc(whoName(x.who)) + '・' + hm(x.t * 1000) + '・搜「' + esc(x.kw) + '」</div>' + sc + '</div></a>' +
+    const sc = x.score == null ? '' : '<span class="b b' + (x.score >= 5 ? 5 : x.score >= 3 ? x.score : 1) + '">轉賣 ' + x.score + ' 分</span>';
+    const href = /^https?:/.test(x.k) ? esc(x.k) : 'https://www.tw.coupang.com/vp/products/' + encodeURIComponent(x.k);
+    const pic = x.img ? '<img src="' + esc(x.img) + '" loading="lazy" alt="" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'ni\'}))">' : '<div class="ni"></div>';
+    const org = x.pimg && x.pe * 1000 > Date.now();   // 版主原圖還在（只放 3 小時）→ 點縮圖看原圖，不另外佔一顆按鈕
+    const tip = prices(x), grp = x.who === 'LINE 群' || x.kw === 'LINE 群';
+    return '<div class="c' + (x.tip && x.p2 && yuan(x.tip) !== +x.p2 ? ' two1' : '') + '">' + (org ? '<button class="pi ph" data-u="' + esc(x.pimg) + '" aria-label="看原圖">' + pic + sc + '</button>' : '') + '<a href="' + href + '">' + (org ? '' : '<div class="ph">' + pic + sc + '</div>') +
+      '<div class="t"><div class="n">' + esc(x.name) + '</div>' +
+      (x.p ? '<div class="p"><b>' + z + '</b> $' + x.p.toLocaleString() + ' <s>$' + (x.o || 0).toLocaleString() + '</s></div>' : x.kw === 'Steam 限免' ? '<div class="p">PTT Steam 板限免，點開看怎麼領</div>' : tip ? '' : '<div class="p">LINE 社群分享的連結</div>') +   // 12-21 PTT Steam 限免也進清單
+      tip + '<div class="m">' + (grp ? 'LINE 社群' : esc(whoName(x.who))) + '・' + hm(x.t * 1000) + (grp || !x.kw || x.kw === 'Steam 限免' ? '' : '・' + esc(x.kw)) + '</div></div></a>' +
       // 12-18 使用者：喜歡的按「傳 LINE」就傳到 LINE 群，傳過的不再傳（Mac 那邊也會擋重複）
       // 12-19 使用者更正：社群的蝦皮等非酷澎連結也要能傳 LINE → 每樣都有按鈕
-      '<div class="bs"><button class="ln" data-k="' + esc(x.k) + '"' + (x.ln || lined[x.k] ? ' disabled>已傳' : '>傳 LINE') + '</button>' +
-      (x.pimg && x.pe * 1000 > Date.now() ? '<button class="x pi" data-u="' + esc(x.pimg) + '">原圖</button>' : '') +
-      '<button class="x" data-k="' + esc(x.k) + '">略過</button></div></div>';
+      '<div class="bs"><button class="ln" data-k="' + esc(x.k) + '"' + (x.ln || lined[x.k] ? ' disabled>✓ 已傳' : '>傳 LINE') + '</button><button class="x" data-k="' + esc(x.k) + '">略過</button></div></div>';
 }
 // 12-22：畫面出錯不再安靜停住——寫在上面一行，並回報到診斷頻道（同一種錯一小時一次）讓 Mac 那邊看得到
 function renderErr(msg) {
@@ -162,7 +180,7 @@ function render() {
   items.forEach(x => {
     let lab = '';
     try { lab = dayLabel(x.t); } catch (e) {}
-    if (lab !== last) { html += '<h2>' + lab + '</h2>'; last = lab; }
+    if (lab !== last) { if (last || lab !== '今天') html += '<h2>' + lab + '</h2>'; last = lab; }   // 最上面就是今天的，不用寫
     try { html += card(x); }
     catch (e) {
       bad.push(String(e && e.message || e).slice(0, 80));
@@ -184,7 +202,7 @@ async function localSnap() {
 }
 // 12-30「我 mac 清掉了，手機還在」：Android App 1.0.17 起自己直接連 Mac，清單一變 App 就叫 cplDirect()，不等轉信站
 function direct() {
-  try { const e = JSON.parse(window.CPL && CPL.list && CPL.list() || 'null'); return e && Array.isArray(e.items) ? { ts: Math.floor(Date.now() / 1000), items: e.items, mac: 1 } : null; } catch (e) { return null; }
+  try { const e = JSON.parse(window.CPL && CPL.list && CPL.list() || 'null'); return e && Array.isArray(e.items) ? { ts: Math.floor(Date.now() / 1000), items: e.items, rule: e.rule, mac: 1 } : null; } catch (e) { return null; }
 }
 window.cplDirect = () => { const g = direct(); if (g) { failed = false; takeSnap(g); render(); renderLine(); renderQ(); } };
 const macGone = k => window.CPL && CPL.gone ? (CPL.gone(String(k)), Promise.resolve(!!direct())) : MAC ? MAC.postMessage({ op: 'gone', k: String(k) }).then(() => true, () => false) : Promise.resolve(false);
@@ -254,7 +272,8 @@ async function loadDev() {
   ST.set('cpl_devlast', keep);
   for (const [k, m] of [['phone-59wnpb', 'Lalo'], ['phone-wqdk61', 'iPhone kim']]) if (!last[k]) last[k] = { time: Date.now() / 1000 - 3 * 3600, e: { d: k, m, state: '' }, none: 1 };
   for (const k in last) if (k.startsWith('pc-') && (Date.now() / 1000 - last[k].time > 15 * 60 || /^停止/.test(last[k].e.state || ''))) delete last[k];   // 12-18 電腦只在有在跑時列，關掉的不掛「沒消息」
-  const rows = Object.values(last).sort((a, b) => (a.e.d === 'mac') - (b.e.d === 'mac') || String(a.e.m).localeCompare(String(b.e.m)));
+  const rank = m => Date.now() / 1000 - m.time > 900 ? 0 : /被擋/.test(m.e.state || '') ? 1 : 2;
+  const rows = Object.values(last).sort((a, b) => rank(a) - rank(b) || (a.e.d === 'mac') - (b.e.d === 'mac') || String(a.e.m).localeCompare(String(b.e.m)));
   rows.forEach(({ e }) => { if (e.m) names[e.d] = String(e.m).replace(/（.*）/, ''); }); ST.set('cpl_names', names);
   const STATE = { '翻頁中': '', '換字休息': '休息', '被擋，休息中': '被擋', '接著搜（等待）': '等待', '停止': '停止' };   // 12-17 縮成小膠囊：字越短越好
   $('dev').innerHTML = rows.map(({ time, e, none }) => {
@@ -266,7 +285,7 @@ async function loadDev() {
     const nx = e.d === 'mac' && e.next ? String(e.next).slice(11, 16) : '';
     const what = stale && none ? '超過3小時沒消息' : stale ? (min >= 90 ? Math.round(min / 60) + '小時' : min + '分') + '沒消息' : st + (e.kw && /翻頁中|掃描中/.test(e.state) ? esc(e.kw) : '') + (nx && !/掃描/.test(e.state || '') ? ' ' + nx + '再掃' : '');
     const cls = stale ? ' bad' : /被擋/.test(e.state || '') ? ' org' : '';
-    return '<div class="d' + cls + '"><b>' + esc(name) + '</b><span class="w">' + what + '</span><span class="s">' + (stale || min < 1 ? '' : min + '分') + (upd ? '・' + upd : '') + '</span></div>';
+    return '<div class="d' + cls + '"><i></i><b>' + esc(name) + '</b><span class="w">' + (what || '在搜') + (upd ? '・' + upd : '') + '</span></div>';
   }).join('');
   renderQ();
 }
@@ -276,7 +295,7 @@ const takeQ = (time, q) => { if (typeof q === 'string' && (!kwq || time > kwq.ti
 function renderQ() {
   if (!T) return;
   const ks = kwq ? kwq.q.split('\n').map(s => s.trim()).filter(k => k && !(qpend && qpend.k === k)) : [];
-  $('qsum').textContent = kwq ? '排隊的字 ' + ks.length + ' 個' : '排隊的字 讀取中…';
+  $('qsum').textContent = kwq ? '排隊 ' + ks.length + ' 字' : '排隊 讀取中…';
   $('qsum').className = kwq ? '' : 'ld';
   // 評審：116 個太長 → 可搜尋；平常只列前 20 個，按「顯示全部」才展開；刪除往左滑才出現
   const f = $('qf').value.trim().toLowerCase(), hit = f ? ks.filter(k => k.toLowerCase().includes(f)) : ks;
@@ -291,7 +310,16 @@ function renderQ() {
 let qall = false, sx = -1, srow = null;
 $('qf').addEventListener('input', renderQ);
 $('qmore').onclick = () => { qall = true; renderQ(); };
-$('qclose').onclick = () => { $('q').open = false; qall = false; $('qf').value = ''; renderQ(); $('q').scrollIntoView({ block: 'nearest' }); };
+// 底部卡片：開一張就關別張；點外面、按完成、手機返回鍵都能收
+const SHEETS = ['line', 'q', 'rule'].map($), shut = () => SHEETS.forEach(d => { d.open = false; });
+SHEETS.forEach(d => d.addEventListener('toggle', () => {
+  if (d.open) { SHEETS.forEach(o => { if (o !== d) o.open = false; }); if (!(history.state || {}).sheet) history.pushState({ sheet: 1 }, ''); }
+  else if (d.id === 'q') { qall = false; $('qf').value = ''; renderQ(); }
+  const any = SHEETS.some(o => o.open); $('shade').hidden = !any; document.documentElement.style.overflow = any ? 'hidden' : '';
+  if (!any && (history.state || {}).sheet) history.back();
+}));
+$('shade').onclick = shut; addEventListener('popstate', shut);
+document.addEventListener('click', e => { if (e.target.closest('[data-shut]')) shut(); });
 $('qrows').addEventListener('touchstart', e => { srow = e.target.closest('.qr'); sx = srow ? e.touches[0].clientX : -1; }, { passive: true });
 $('qrows').addEventListener('touchend', e => {
   if (sx < 0 || !srow) return; const d = e.changedTouches[0].clientX - sx;
@@ -345,19 +373,39 @@ $('qrows').addEventListener('click', e => {
   renderQ(); toast('已刪除「' + b.dataset.q.slice(0, 14) + '」', true);
 });
 // 12-06 使用者：要隨時確認「手機 → Mac → Telegram → LINE」這條線通不通。Mac 發送者每 5 分鐘貼一次各段最後成功的時間
-let lineMinWant = 0;
-document.addEventListener('click', async ev => {
-  const b = ev.target.closest('[data-lm]'); if (!b) return;
-  const n = +b.dataset.lm; lineMinWant = n; renderLine();
-  const body = JSON.stringify({ t: 'cfg', line_min: n, d: DEV, id: DEV + '-cfg-' + Date.now().toString(36) });
-  const res = await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).then(r => r.ok).catch(() => false)));
-  toast(res.some(Boolean) ? '已設定：' + n + ' 分以上傳 LINE' : '送不出去，等一下再按', false);
-  setTimeout(() => load(true), 20000);
+// 12-30 使用者：傳 LINE 的規則自己設——幾分以上自動傳、每小時最多幾則、超過後只傳幾分以上；自己按的一定傳。
+// 按了送 {t:cfg,…} 給 Mac，Mac 回報的數字變了才算套用
+const RULE = { line_min: 4, line_max_h: 5, line_over: 5 }; let want = {};
+const ruleNow = () => { const g = snap && snap.rule || {}, h = health || {}, o = {}; for (const f in RULE) { const v = g[f] != null ? g[f] : h[f]; if (want[f] === v) delete want[f]; o[f] = want[f] != null ? want[f] : v != null ? v : RULE[f]; } o.line_over = Math.max(o.line_over, o.line_min + 1); return o; };   // 滿了以後的門檻一定比平常高
+let rt = 0;
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-rf]'); if (!b) return;
+  want[b.dataset.rf] = +b.dataset.rv; renderRule();
+  clearTimeout(rt); rt = setTimeout(sendRule, 900);   // 連按＋−時停手才送一次
 });
+async function sendRule() {
+  const w = Object.assign({}, want); if (!Object.keys(w).length) return;
+  const body = JSON.stringify(Object.assign({ t: 'cfg', d: DEV, id: DEV + '-cfg-' + Date.now().toString(36) }, w));
+  const res = await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).then(r => r.ok).catch(() => false)));
+  if (!res.some(Boolean)) { want = {}; renderRule(); toast('送不出去，等一下再按', false); return; }
+  toast('已設定', false); setTimeout(() => load(true), 20000);
+}
+function renderRule() {
+  const v = ruleNow(), h = health || {}, used = snap && snap.rule ? snap.rule.line_hour : h.line_hour, m = v.line_max_h;
+  const bt = (f, n, t, on) => '<button data-rf="' + f + '" data-rv="' + n + '"' + (on ? ' class="on" aria-pressed="true"' : '') + '>' + t + '</button>';
+  const seg = (f, ns) => '<div class="seg">' + ns.map(n => bt(f, n, n > 5 ? '都不傳' : n + ' 分', n === v[f])).join('') + '</div>';
+  const over = [2, 3, 4, 5, 6].filter(n => n > v.line_min);
+  $('rrows').innerHTML = '<div class="ru">自動傳 LINE<small>轉賣幾分以上的，自動傳出去</small>' + seg('line_min', [1, 2, 3, 4, 5]) + '</div>' +
+    '<div class="ru">每小時最多傳<div class="st">' + bt('line_max_h', m === 0 ? 30 : Math.max(1, m - 1), '−') + '<b>' + (m ? m + ' 則' : '不限') + '</b>' + bt('line_max_h', m === 0 || m >= 30 ? 0 : m + 1, '＋') + '</div></div>' +
+    (m ? '<div class="ru">滿了以後<small>只傳更好的</small>' + seg('line_over', over) + '</div>' : '') +
+    '<div>自己按「傳 LINE」的一定傳，不受上面限制。</div>' +
+    '<div class="rnow">現在：' + v.line_min + ' 分以上自動傳' + (m ? '，每小時最多 ' + m + ' 則' + (v.line_over > 5 ? '，滿了就停' : '；滿了只傳 ' + v.line_over + ' 分以上') : '，不限則數') + '。' + (used != null ? '最近一小時傳了 ' + used + ' 則。' : '') + (Object.keys(want).length ? '（等 Mac 套用）' : '') + '</div>';
+}
 function renderLine() {
   if (!T) return;
+  renderRule();
   const h = health, now = Date.now() / 1000;
-  if (!h) { $('lsum').textContent = '通知線路 檢查中…'; $('lsum').className = 'ld'; return; }
+  if (!h) { $('lsum').textContent = '檢查中…'; $('lsum').className = 'ld'; return; }
   $('lsum').className = '';
   const bad = [], row = (ok, txt, fix) => { if (!ok) bad.push(txt); return '<div' + (ok ? '' : ' class="r"') + '>' + (ok ? '✓ ' : '⚠️ ') + txt + '</div>' + (!ok && fix ? '<div class="fix">→ ' + fix + '</div>' : ''); };
   let html = '';
@@ -370,15 +418,10 @@ function renderLine() {
   const ck = h.line_check;
   html += row(ck === 0 || ck === 3 || ck == null, 'LINE 聊天視窗：' + (ck === 0 || ck === 3 ? '正常' : ck == null ? '還沒檢查' : '找不到'), '在 Mac 的 LINE 打開「當當比較懶」聊天視窗');
   // 12-16 使用者：要看「LINE 那邊什麼時候傳了幾則、過去一天傳了幾則」
-  const lgRow = (name, last, n, since) => '<div class="d"><b>' + name + '</b><span class="w">' + (n || 0) + '則</span><span class="s">' + (last ? hm(last * 1000) : '') + '</span></div>';
-  if (h.lg_24 != null) $('lg').innerHTML = lgRow('LINE群', h.lg_last, h.lg_24, h.lg_since) + lgRow('→LINE', h.ln_last || h.line_t, h.ln_24, h.ln_since);
-  $('lsum').innerHTML = '<span class="dot' + (bad.length ? ' bad' : '') + '"></span>' + (bad.length ? '通知線路：' + esc(bad[0]) : '通知線路正常');
-  // 12-17 使用者：「幾分以上傳到 LINE（當當比較懶）」自己設。按了送 {t:cfg,line_min} 給 Mac，Mac 下一輪回報後畫面跟著變
-  const lm = lineMinWant || h.line_min || 4;
-  html += '<div class="lm"><span>轉賣幾分以上傳 LINE</span><span class="seg">' + [1, 2, 3, 4, 5].map(n => '<button data-lm="' + n + '"' + (n === lm ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</span></div>'
-    + '<div class="fix">現在：' + lm + ' 分以上才傳' + (lineMinWant && lineMinWant !== h.line_min ? '（已送出，等 Mac 套用）' : '') + '；3 分以下多半是查不到露天行情的</div>';
-  $('lrows').innerHTML = html + '<button class="btn" onclick="load(true)">重新檢查</button>';
-  if (bad.length) $('line').open = true;
+  // 12-30 使用者：「賴群 91、傳到賴 40 不知道什麼意思」→ 寫成一句話
+  if (h.lg_24 != null) $('lg').innerHTML = '一天內：LINE 社群收進 <b>' + h.lg_24 + '</b> 樣，傳到你的 LINE <b>' + (h.ln_24 || 0) + '</b> 則';
+  $('lsum').innerHTML = '<span class="dot' + (bad.length ? ' bad' : '') + '"></span>' + (bad.length ? '線路有問題' : '線路正常');
+  $('lrows').innerHTML = (bad.length ? '' : '<div class="rnow">✓ 全部正常，剛檢查過</div>') + html + '<button class="btn" onclick="load(true)">重新檢查</button>';
 }
 function takeSnap(best) {   // 比手上新才換
   if (!best || (snap && !best.local && !best.mac && best.ts < snap.ts)) return;
@@ -468,7 +511,7 @@ $('list').addEventListener('click', async e => {
     l.disabled = true; l.textContent = '傳送中';
     const body = JSON.stringify({ t: 'line', k, d: DEV, id: DEV + '-ln-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
     const res = await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).then(r => r.ok).catch(() => false)));
-    if (res.some(Boolean)) { lined[k] = Date.now(); ST.set('cpl_lined', lined); l.textContent = '已傳'; toast('已排進 LINE，Mac 幾秒內送出', false); }
+    if (res.some(Boolean)) { lined[k] = Date.now(); ST.set('cpl_lined', lined); l.textContent = '✓ 已傳'; if (navigator.vibrate) navigator.vibrate(12); toast('已排進 LINE，Mac 幾秒內送出', false); }
     else { l.disabled = false; l.textContent = '傳 LINE'; toast('送不出去，網路不通，等一下再按', false); }
     return;
   }
