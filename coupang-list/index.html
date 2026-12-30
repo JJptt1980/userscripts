@@ -566,6 +566,12 @@ addEventListener('touchend', () => { if (py >= 0 && parseInt($('ptr').style.heig
 // 網頁存在手機裡，下次點開馬上出現（見 sw.js）
 if (!MAC && navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {});
 render(); cplDirect(); load(); listen(); setInterval(() => { if (!document.hidden && !pending) load(); }, 60000);
+// 12-30 使用者「mac 的也是一樣」：Mac 版一開就是好幾天，網頁改版了它還是舊的 → 每 10 分鐘看一次，有新版而且沒在操作就自己換
+if (MAC) { let mine = ''; const chk = async () => { try {
+  const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text();
+  if (!t.includes('id="list"')) return;
+  if (!mine) mine = t; else if (t !== mine && !pending && !qpend && $('nuke').hidden && $('shade').hidden) location.reload();
+} catch (e) {} }; chk(); setInterval(chk, 6e5); }
 // 12-17 使用者「要更新按鈕」：只在 Android 清單 App 裡（有 window.CPL）顯示，按了由 App 查新版並下載
 if (window.CPL) { const u = $('upd'); u.hidden = false; try { u.textContent = 'App ' + CPL.version() + '・檢查更新'; } catch (e) {} u.onclick = () => CPL.update(); }
 </script></body></html>
