@@ -182,7 +182,12 @@ async function localSnap() {
   const j = JSON.parse(await MAC.postMessage({ op: 'list' }));
   return { ts: Math.floor(Date.now() / 1000), items: j.items || [], local: 1 };
 }
-const macGone = k => MAC ? MAC.postMessage({ op: 'gone', k: String(k) }).then(() => true, () => false) : Promise.resolve(false);
+// 12-30「我 mac 清掉了，手機還在」：Android App 1.0.17 起自己直接連 Mac，清單一變 App 就叫 cplDirect()，不等轉信站
+function direct() {
+  try { const e = JSON.parse(window.CPL && CPL.list && CPL.list() || 'null'); return e && Array.isArray(e.items) ? { ts: Math.floor(Date.now() / 1000), items: e.items, mac: 1 } : null; } catch (e) { return null; }
+}
+window.cplDirect = () => { const g = direct(); if (g) { failed = false; takeSnap(g); render(); renderLine(); renderQ(); } };
+const macGone = k => window.CPL && CPL.gone ? (CPL.gone(String(k)), Promise.resolve(!!direct())) : MAC ? MAC.postMessage({ op: 'gone', k: String(k) }).then(() => true, () => false) : Promise.resolve(false);
 // 12-30 使用者「出現太慢、數字跟點進去的不一樣、點進去一直轉」。真因：每次把 13 小時的舊清單整包重抓（三台共 4 MB），又等最慢那台回完才畫。
 // 改成：先只抓最近 10 分鐘，沒有才往回多抓；哪台先回來就先畫；開著的時候接著聽，有新的馬上進來。
 function feed(by, line) {   // 收一則；湊滿一份清單就回傳它
@@ -366,7 +371,8 @@ function renderLine() {
   if (bad.length) $('line').open = true;
 }
 function takeSnap(best) {   // 比手上新才換
-  if (!best || (snap && !best.local && best.ts < snap.ts)) return;
+  if (!best || (snap && !best.local && !best.mac && best.ts < snap.ts)) return;
+  if (!best.mac && !best.local && direct()) return;   // 直接連著 Mac：以 Mac 為準，轉信站晚到的不收
   if (MAC && !best.local && snap && snap.local) return;   // Mac 版：本機清單是最新的，一律用它
   snap = best; ST.set('cpl_snap', snap);
   const now = Date.now(), keys = new Set(snap.items.map(x => x.k));   // 新清單裡已經沒有、或超過一天的「不要」紀錄就丟掉
@@ -381,7 +387,7 @@ async function load(manual) {
   if (manual) { $('itxt').textContent = '更新中…'; }
   if (!T) { render(); return; }
   if (loading && Date.now() - loading < 60000) return;
-  loading = Date.now();
+  loading = Date.now(); cplDirect();
   let ok = 0;
   const show = () => { render(); renderLine(); renderQ(); };
   const one = p => p.then(g => { ok++; failed = false; takeSnap(g); show(); }, () => {});   // 先回來的先畫，不等慢的
@@ -485,7 +491,7 @@ async function clearAll(items) {
   const now = Date.now();
   items.forEach(x => { removed[x.k] = now; }); ST.set('cpl_removed', removed); render();
   let ok = true;
-  if (MAC) await Promise.all(items.map(x => macGone(x.k)));
+  if (MAC || direct()) await Promise.all(items.map(x => macGone(x.k)));
   for (const part of parts) {
     const body = JSON.stringify({ t: 'clear', x: part, d: DEV, id: DEV + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
     const res = await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).then(r => r.ok).catch(() => false)));
@@ -504,7 +510,7 @@ addEventListener('touchmove', e => { if (py < 0) return; const d = e.touches[0].
 addEventListener('touchend', () => { if (py >= 0 && parseInt($('ptr').style.height) >= 40) load(true); py = -1; $('ptr').style.height = '0'; });
 // 網頁存在手機裡，下次點開馬上出現（見 sw.js）
 if (!MAC && navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {});
-render(); load(); listen(); setInterval(() => { if (!document.hidden && !pending) load(); }, 60000);
+render(); cplDirect(); load(); listen(); setInterval(() => { if (!document.hidden && !pending) load(); }, 60000);
 // 12-17 使用者「要更新按鈕」：只在 Android 清單 App 裡（有 window.CPL）顯示，按了由 App 查新版並下載
 if (window.CPL) { const u = $('upd'); u.hidden = false; try { u.textContent = 'App ' + CPL.version() + '・檢查更新'; } catch (e) {} u.onclick = () => CPL.update(); }
 </script></body></html>

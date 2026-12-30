@@ -34,7 +34,7 @@ function run(src, items, extra) {
   Object.assign(ctx, extra || {});
   vm.createContext(ctx);
   vm.runInContext(src, ctx, { filename: 'coupang-list/index.html' });
-  return { list: () => el('list').innerHTML, info: () => el('itxt').textContent, get: () => ({ list: el('list').innerHTML, info: el('itxt').textContent }) };
+  return { ctx, list: () => el('list').innerHTML, info: () => el('itxt').textContent, get: () => ({ list: el('list').innerHTML, info: el('itxt').textContent }) };
 }
 
 let fail = 0;
@@ -83,6 +83,18 @@ check(b.info.includes('⚠️'), '弄壞一樣：上面寫出錯了');
   es[1].onmessage({ data: msg({ t: 'snap', ts: ts + 1, i: 0, c: 1, x: ITEMS }) });
   const f2 = (f.list().match(/<div class="c">/g) || []).length;
   check(f1 === 1 && f2 === 1, '開著時新清單馬上進來，晚到的舊清單不會蓋回去');
+  // 12-30「我 mac 清掉了，手機還在」：App 直接連著 Mac 時，清單以 Mac 為準，晚到的轉信站清單不能把清掉的放回來
+  let now2 = [ITEMS[0], ITEMS[1]]; const del = [], es2 = []; class ES2 { constructor() { es2.push(this); } close() {} }
+  const cpl = { list: () => now2 && JSON.stringify({ t: 'list', ts: Date.now(), items: now2 }) || '', gone: k => del.push(k), version: () => '1', update() {} };
+  const h = run(code, ITEMS, { ...slow, EventSource: ES2, CPL: cpl, setInterval: () => 0 });
+  const cnt = x => (x.list().match(/<div class="c">/g) || []).length;
+  check(cnt(h) === 2, `App 直連：一打開就是 Mac 的清單（${cnt(h)}/2 樣）`);
+  now2 = []; h.ctx.cplDirect();
+  check(cnt(h) === 0, 'App 直連：Mac 清掉，畫面馬上清空');
+  es2[0].onmessage({ data: msg({ t: 'snap', ts: ts + 99, i: 0, c: 1, x: ITEMS }) });
+  check(cnt(h) === 0, 'App 直連：晚到的轉信站舊清單不會放回來');
+  now2 = null; es2[0].onmessage({ data: msg({ t: 'snap', ts: ts + 999, i: 0, c: 1, x: [ITEMS[2]] }) });
+  check(cnt(h) === 1, 'Mac 連不上：自動改用轉信站');
   console.log(fail ? `\n${fail} 項沒過` : '\n全部通過');
   process.exit(fail ? 1 : 0);
 })();
