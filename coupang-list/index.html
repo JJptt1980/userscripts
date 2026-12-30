@@ -502,6 +502,8 @@ let py = -1;
 addEventListener('touchstart', e => { py = scrollY <= 0 ? e.touches[0].clientY : -1; }, { passive: true });
 addEventListener('touchmove', e => { if (py < 0) return; const d = e.touches[0].clientY - py; $('ptr').style.height = Math.max(0, Math.min(48, d / 2)) + 'px'; }, { passive: true });
 addEventListener('touchend', () => { if (py >= 0 && parseInt($('ptr').style.height) >= 40) load(true); py = -1; $('ptr').style.height = '0'; });
+// 網頁存在手機裡，下次點開馬上出現（見 sw.js）
+if (!MAC && navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {});
 render(); load(); listen(); setInterval(() => { if (!document.hidden && !pending) load(); }, 60000);
 // 12-17 使用者「要更新按鈕」：只在 Android 清單 App 裡（有 window.CPL）顯示，按了由 App 查新版並下載
 if (window.CPL) { const u = $('upd'); u.hidden = false; try { u.textContent = 'App ' + CPL.version() + '・檢查更新'; } catch (e) {} u.onclick = () => CPL.update(); }
