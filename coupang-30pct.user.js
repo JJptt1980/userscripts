@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.40.3
+// @version      1.40.4
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -28,7 +28,7 @@
   //         所有字今天都搜過後，兩台算出同一個「最久沒搜」的字：改成從最久沒搜的前 3 個裡依裝置代號挑；休息完一律重挑一次。
   // 1.38.8：休息時畫面寫的「後搜『XXX』」每秒照最新同步重挑，寫的就是等一下真的要搜的字（1.38.7 拿掉字，使用者要直接寫）。
   if (window.top !== window.self && !window.__cp30framed) return;
-  const TVER = '1.40.3';   // 要跟下面的 VER 一樣（測試會查）
+  const TVER = '1.40.4';   // 要跟下面的 VER 一樣（測試會查）
   // ================= 雙向溝通（12-28 使用者：「你都要有个双向沟通的机制」「要有两个备援」）=================
   // 家裡問：{t:'ask', d, p:'{t,d,n:編號,c:指令,ts,exp,r:只走哪幾條}', s:簽章}；手機答：{t:'ans', d, p:'{…同一個編號 n…}', s}。
   // 只收六種指令：status 現在回報、reload 重新載入、config 重拿設定、update 檢查更新、hold 停住（帶 until）、go 接著翻。不收程式碼；簽章（HMAC-SHA256）不對就不理。
@@ -477,7 +477,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.40.3';
+  const VER = '1.40.4';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -716,7 +716,8 @@
   }
   // 自己在酷澎搜過的字，自動加到排隊清單最後面（已經有的不重複加）
   // 1.39.7：先等收完別台的清單再加。以前一開頁就拿手上的舊清單整份送出，把別台剛改的（例如「K金 1折」）蓋掉（12-17 14:52、15:09）
-  const addQ = () => { if (Q && !kwList().includes(Q)) setKw([...kwLines(), Q].join('\n')); };
+  const addQ = () => { if (syncOn && !ls.get('cp30kwAt', 0)) return;   // 1.40.4：還沒收過家裡的清單，手上是內建的，不能整份送
+    if (Q && !kwList().includes(Q)) setKw([...kwLines(), Q].join('\n')); };
   if (Date.now() - ls.get('cp30pollAt', 0) < 5 * 60000) addQ(); else setTimeout(addQ, 12000);
   // 1.36.0 折數循環（使用者要求）：設定「最低～最高幾折」，每天從最低開始；清單每個字都搜完一輪，就換下一個折數（+1），超過最高回到最低，一直循環。
   // cp30relax = { day, lv: 這一輪用幾折, t: 這一輪從什麼時候開始 }；字後面自己寫的折數（例如「衛生紙 5折」）不受影響
@@ -1685,9 +1686,8 @@
   }, 1000);
   // 三邊同步：一開就收一次，之後每分鐘收一次
   if (syncOn) {
-    // 排隊清單以手機為準：手機的跟上次送出的不一樣就送一次（第一次裝也會送），Mac 定期掃照這份搜
-    const kwNow = lsStr.get('cp30kw');
-    if (coarse && kwNow && ls.get('cp30kwsync', '') !== kwNow) { syncSend({ t: 'kw', kw: kwNow.slice(0, 3500) }); ls.set('cp30kwsync', kwNow); }
+    // 1.40.4：一打開不再自己送整份排隊清單。12-28 iPhone 換分頁、資料不見後，把內建的 86 個字送出去，蓋掉使用者加的 42 個。
+    // 以家裡那份為準（每小時發一次）；真的在這台改了字，setKw 會送
     // 1.36.0：每翻一頁都會重新載入，不能每次都收；離上次收超過 60 秒才收，之後每 2 分鐘收一次（ntfy 免費額度）
     const pollIfDue = () => { const last = ls.get('cp30pollAt', 0); if (Date.now() - last >= 60000) { ls.set('cp30pollAt', Date.now()); syncPoll(); } };
     setTimeout(pollIfDue, 1500); setInterval(pollIfDue, 120000);

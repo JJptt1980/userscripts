@@ -131,7 +131,7 @@ with sync_playwright() as pw:
         R["重新載入：先說收到，載入後同編號說做好了"] = rc == 0 and same and "收到了" in o and "重新載入好了" in o
         rc, o, same = ask(p, "Lalo", "config", "--wait", "30"); R["重拿設定"] = rc == 0 and same and "設定跟家裡一樣" in o
         rc, o, same = ask(p, "Lalo", "update", "--wait", "30"); R["檢查更新：已是最新"] = rc == 0 and same and "已經是最新版" in o
-        github["code"] = CODE.replace("1.40.3", "1.99.0") if "1.40.3" in CODE else re.sub(r"(@version\s+|VER = ')[\d.]+", r"\g<1>1.99.0", CODE)
+        github["code"] = re.sub(r"(@version\s+|VER = ')[\d.]+", r"\g<1>1.99.0", CODE)
         rc, o, same = ask(p, "Lalo", "update", "--wait", "60"); R["檢查更新：有新版會換上"] = rc == 0 and same and "版本：1.99.0" in o; print(o)
         # 停住／接著翻：只剩一條路也停得住；真的不翻頁；放開才翻；較舊的「接著翻」蓋不過較新的「停住」
         github["code"] = CODE
@@ -154,7 +154,7 @@ with sync_playwright() as pw:
         p2.wait_for_timeout(5000); R["時間到自己放開"] = p2.evaluate("JSON.parse(localStorage.cp30st).st").find("停住") < 0
         for r in RS.values(): r.down = False
         c2.close()
-        github["code"] = CODE.replace("1.40.3", "1.99.0")
+        github["code"] = re.sub(r"(@version\s+|VER = ')[\d.]+", r"\g<1>1.99.0", CODE)
         # 不是家裡送的、過期的、第五種指令、重複的
         tp = A.topics(KEY, SYNC)["a"]; # 12-29：認編號，不數總數（前面關過轉信站，真的回答會晚幾十秒才補送到，數總數會誤判）
         cnt = lambda ns: sum(1 for r in RS.values() for m in r.msgs if '"ans"' in m["message"] and json.loads(json.loads(m["message"])["p"])["n"] in ns)
