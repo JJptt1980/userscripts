@@ -477,8 +477,8 @@ function resync(items, removed, snapMs) {
 }
 async function resendGone(items) {
   for (let i = 0; i < items.length; i += 80) {
-    const body = JSON.stringify({ t: 'gone', x: items.slice(i, i + 80).map(x => [x.k, x.p]), d: DEV, id: DEV + '-re-' + Date.now().toString(36) + i });
-    await Promise.all([...HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).catch(() => 0)), ...items.slice(i, i + 80).map(x => macGone(x.k))]);
+    const body = JSON.stringify({ t: 'clear', x: items.slice(i, i + 80).map(x => [x.k, x.p]), d: DEV, id: DEV + '-re-' + Date.now().toString(36) + i });
+    await Promise.all([...HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body }).catch(() => 0)), ...items.slice(i, i + 80).map(x => macGone('all:' + x.k))]);
   }
 }
 async function sendGone(x) {
@@ -547,7 +547,7 @@ async function clearAll(items) {
   const now = Date.now();
   items.forEach(x => { removed[x.k] = now; }); ST.set('cpl_removed', removed); tellCount(); render();
   let ok = true;
-  if (MAC || direct()) items.forEach(x => macGone(x.k));
+  if (MAC || direct()) items.forEach(x => macGone('all:' + x.k));   // all: ＝全部清掉，不是一樣一樣略過（一般商品更便宜還會再出現）
   await Promise.all(parts.map(async part => {   // 一起送＋keepalive：按完馬上離開也送得出去
     const body = JSON.stringify({ t: 'clear', x: part, d: DEV, id: DEV + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
     const res = await Promise.all(HOSTS.map(h => fetch(h + '/' + T, { method: 'POST', body, keepalive: true }).then(r => r.ok).catch(() => false)));
