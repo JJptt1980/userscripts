@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         酷澎只留三折以下
 // @namespace    https://github.com/JJptt1980
-// @version      1.40.4
+// @version      1.40.5
 // @description  酷澎搜尋頁、分類頁只顯示打到指定折數以下的商品（預設三折，紅框），可自動翻頁、收集清單、一鍵全部開啟、自動勾火箭速配、排隊搜尋多個商品；右下角工具列操作
 // @match        *://www.tw.coupang.com/*
 // @match        *://tw.coupang.com/*
@@ -28,7 +28,7 @@
   //         所有字今天都搜過後，兩台算出同一個「最久沒搜」的字：改成從最久沒搜的前 3 個裡依裝置代號挑；休息完一律重挑一次。
   // 1.38.8：休息時畫面寫的「後搜『XXX』」每秒照最新同步重挑，寫的就是等一下真的要搜的字（1.38.7 拿掉字，使用者要直接寫）。
   if (window.top !== window.self && !window.__cp30framed) return;
-  const TVER = '1.40.4';   // 要跟下面的 VER 一樣（測試會查）
+  const TVER = '1.40.5';   // 要跟下面的 VER 一樣（測試會查）
   // ================= 雙向溝通（12-28 使用者：「你都要有个双向沟通的机制」「要有两个备援」）=================
   // 家裡問：{t:'ask', d, p:'{t,d,n:編號,c:指令,ts,exp,r:只走哪幾條}', s:簽章}；手機答：{t:'ans', d, p:'{…同一個編號 n…}', s}。
   // 只收六種指令：status 現在回報、reload 重新載入、config 重拿設定、update 檢查更新、hold 停住（帶 until）、go 接著翻。不收程式碼；簽章（HMAC-SHA256）不對就不理。
@@ -477,7 +477,7 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest(o);
     fetch(o.url, { method: o.method, body: o.data }).then(r => r.text()).then(t => o.onload && o.onload({ responseText: t })).catch(() => o.onerror && o.onerror());
   };
-  const VER = '1.40.4';
+  const VER = '1.40.5';
   // 1.38.4：載入器（或直接安裝的這份）版本：經載入器跑時 GM.info 是載入器自己的
   const LV = (() => { try { return (typeof GM !== 'undefined' && GM && GM.info && GM.info.script && GM.info.script.version) || (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || ''; } catch (e) { return ''; } })();
   let stopArmT = 0, stopArmBtn = null;   // 1.36.3 停止要按兩次（工具列刷新時保留「再按一次停止」）
@@ -598,7 +598,7 @@
     list.forEach(v => { cur.push(v); if (JSON.stringify(cur).length > 3000) { const last = cur.pop(); out(); cur = [last]; } });
     out();
   };
-  const slim = x => ({ name: (x.name || '').slice(0, 60), o: x.o, p: x.p, img: x.img, kw: x.kw, url: x.url, rocket: x.rocket, rating: x.rating, reviews: x.reviews, soldout: x.soldout, lowstock: x.lowstock });
+  const slim = x => ({ name: (x.name || '').slice(0, 60), o: x.o, p: x.p, cb: x.cb || 0, img: x.img, kw: x.kw, url: x.url, rocket: x.rocket, rating: x.rating, reviews: x.reviews, soldout: x.soldout, lowstock: x.lowstock });
   const syncApply = ev => {
     if (!ev || ev.d === DEV || !Array.isArray(ev.x) && ev.t !== 'kw' && ev.t !== 'done' && ev.t !== 'zhe') return;
     const l = loadList(), g = loadGone();
@@ -742,6 +742,17 @@
   // 1.39.7（12-17 使用者）：珠寶首飾類一律 1 折以下才算，看品名、不管用哪個字搜到；規則跟 Mac 的 kwscan.is_jewelry 一樣
   const isJewelry = n => /耳環|耳釘|耳扣|耳夾|耳骨|養耳棒|項鍊|項鏈|手鍊|手鏈|腳鍊|手鐲|戒指|對戒|尾戒|鑽戒|胸針|珠寶|首飾|莫桑|純銀|K金/.test(n) || (/手環/.test(n) && !/智慧|智能|運動|負重|健身|心率|防蚊|小米|錶帶|兒童/.test(n));
   const maxZhe = n => isJewelry(n || '') ? Math.min(T, 0.1) : T;
+  // 特別關注開始（12-31 使用者：400 元以下品牌鞋、500 元以下美津濃手套、扣掉酷澎幣後 5000 元以下手機）。跟 Mac 的 special.py 是同一套，要一起改
+  const special = (name, price, cashback) => {
+    const n = name || '', p = +price || 0; let cb = +cashback || 0;
+    if (p <= 0) return '';
+    if (cb >= p) cb = 0;
+    if (p <= 500 && n.includes('手套') && /mizuno|美津濃/i.test(n) && !/手套(?:袋|油|架|包|收納)|保養|固定帶|防燙|適用/.test(n)) return '美津濃手套';
+    if (p <= 400 && /nike|耐吉|adidas|愛迪達|puma|new ?balance|紐巴倫|skechers|asics|亞瑟士|mizuno|美津濃|converse|\bvans\b|reebok|\bfila\b|under armour|crocs|卡駱馳|kappa|k-swiss|diadora|\blotto\b|kangaroos|timberland|clarks|columbia|merrell|salomon|\bhoka\b|saucony|\bbrooks\b|jordan|birkenstock|勃肯|\bteva\b|\becco\b|dr\.? ?martens|馬汀大夫|\bugg\b|onitsuka|鬼塚虎|le coq|umbro|champion|la new|\bgeox\b|palladium|yonex|victor|勝利|spalding|ellesse|hush puppies|moonstar|月星|the north face|speedo|havaianas|哈瓦仕|k2|pony|airwalk|provence|arena/i.test(n) && n.replace(/鞋(?:墊|帶|櫃|架|套|油|盒|刷|拔|撐|包|袋|跟貼|粉|扣|釘組|底貼|舌|楦)/g, '').includes('鞋') && !n.includes('襪') && !/寵物|狗|犬|貓|洗鞋|擦鞋|除臭|噴霧|清潔|配件|吊飾|娃娃|模型|適用|收納/.test(n)) return '品牌鞋';
+    if (p >= 1500 && p - cb <= 5000 && /iphone|galaxy|samsung|三星|pixel|vivo|oppo|小米|xiaomi|redmi|紅米|\bpoco|realme|iqoo|xperia|motorola|moto ?[ge]\d|nokia|\basus\b|zenfone|sharp|aquos|\btcl\b|infinix|tecno|honor|榮耀|huawei|nothing phone/i.test(n) && /手機|\d+\s*GB|\d+\s*G\s*\/\s*\d+|\d+\s*TB/i.test(n) && !/殼|保護[殼套貼膜蓋]|皮套|手機套|手機袋|貼|膜|傳輸線|充電線|充電器|充電座|充電頭|充電盤|行動電源|支架|手機架|手機夾|車架|耳機|藍牙喇叭|手錶|錶|手環|平板|筆電|筆記型|\bi?pad\b|\btab\b|\bwatch\b|\bbuds|\bband\b|airpods|macbook|記憶卡|隨身碟|\bssd\b|microsd|sd卡|讀卡|適用|專用|鏡頭[貼蓋]|硬碟|\bddr|遊戲片|手把|switch|模型|電視|電腦螢幕|曲面螢幕|顯示器|掛繩|吊飾|觸控筆|投影|攝影機|路由器|吸塵|空拍/i.test(n)) return '手機';
+    return '';
+  };
+  // 特別關注結束
   const relevant = name => !RELTOK.length || RELTOK.some(t => (name || '').toLowerCase().replace(/\s+/g, '').includes(t.replace(/\s+/g, '')));
 
   // 單位價格：從商品名稱抓「100 抽 x 24 包」「1000ml」「2kg」這類字，算每 100 抽／100ml／100g（或每入）多少錢；抓不到就不顯示
@@ -1003,11 +1014,15 @@
       a.dataset.cp30 = 1;
       const box = a.closest('li') || a;
       const nm = a.querySelector('[class*="productName"]')?.textContent || a.textContent;
-      if (o && p && p / o <= maxZhe(nm) && relevant(nm)) {
+      // 特別關注只看金額：單位價（有斜線的）不能當售價，酷澎幣回饋要扣
+      const boxT = box.innerText || '', cbm = boxT.match(/\$\s?([\d,]+)\s*酷澎幣回饋/), cb = cbm ? num(cbm[1]) : 0;
+      const sale = [...ar.querySelectorAll('span[translate="no"]')].filter(s => !s.closest('del') && !/\//.test(s.textContent)).map(s => num(s.textContent)).filter(x => x > 0).pop() || 0;
+      const sp = sale && sale === p && !box.querySelector('[class*="ProductUnit_soldout"]') ? special(nm, p, cb) : '';
+      if (sp || (o && p && p / o <= maxZhe(nm) && relevant(nm))) {
         box.style.outline = '3px solid ' + C.red; n++;
         // 紅框商品左上角大字折數，滑頁時一眼看到
         if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
-        box.appendChild(el('div', 'position:absolute;top:6px;left:6px;z-index:3;padding:2px 8px;border-radius:8px;background:' + C.red + ';color:#fff;font:800 18px/1.3 ' + FONT + ';pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.25)', (p / o * 10).toFixed(1) + ' 折'));
+        box.appendChild(el('div', 'position:absolute;top:6px;left:6px;z-index:3;padding:2px 8px;border-radius:8px;background:' + C.red + ';color:#fff;font:800 18px/1.3 ' + FONT + ';pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.25)', sp ? '特別關注' : (p / o * 10).toFixed(1) + ' 折'));
         const name = a.querySelector('[class*="productName"]')?.textContent.trim() || '';
         // 12-11 破圖：圖還沒載入時 src 是 data: 佔位圖，改挑第一個真的網址（含 data-src、srcset）
         // 12-16 1.39.6：卡片第一張 img 常是「現金回饋」小徽章（/badges/），Mac 會濾掉變沒圖 → 每張 img 都看，跳過徽章，商品圖（thumbnail）優先
@@ -1024,7 +1039,7 @@
         const rb = card.querySelector('[class*="ProductRating_productRating"]'), al = rb && rb.querySelector('[aria-label]');
         const rating = al && /^\d(\.\d)?$/.test(al.getAttribute('aria-label')) ? +al.getAttribute('aria-label') : null;
         const rv = rb && (rb.innerText || '').match(/\(([\d,]+)\)/);
-        found.push({ name, o, p, img, kw: Q, url: new URL(a.getAttribute('href'), location.origin).href.split('&')[0],
+        found.push({ name, o: o || p, p, cb, img, kw: Q, url: new URL(a.getAttribute('href'), location.origin).href.split('&')[0],
           rocket: card.querySelector('img[alt*="rocket" i], [class*="rocket" i]') ? 1 : 0, rating, reviews: rv ? +rv[1].replace(/,/g, '') : null,
           soldout: card.querySelector('[class*="ProductUnit_soldout"]') ? 1 : 0, lowstock: /即將售完/.test(txt) ? 1 : 0 });
       } else { box.dataset.cp30hide = 1; if (!off) box.style.display = 'none'; }
