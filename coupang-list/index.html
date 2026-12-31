@@ -64,6 +64,11 @@ summary.ld{color:var(--sub)} summary.ld::before{content:"";width:16px;height:16p
 .d.org i{background:var(--org)}.d.org .w{color:var(--org)}.d.bad i{background:var(--red)}.d.bad .w{color:var(--red)}
 #lg{font-size:12.5px;color:var(--sub);line-height:1.4;margin-bottom:2px}#lg b{color:var(--fg);font-weight:600}
 .c{display:flex;gap:10px;align-items:center;min-height:100px;background:var(--card);border:1px solid var(--edge);border-radius:18px;box-shadow:var(--up);padding:3px 8px 3px 10px;margin-bottom:10px;transition:opacity .25s,transform .25s}
+/* 12-31 使用者：特別關注（品牌鞋、美津濃手套、手機）整張變色、排最上面 */
+/* 顏色照 Muse 12-31 審的：黃降一階、字分三階、價格最大、略過退後 */
+.c.sp{background:#f7ce46;color:#1c1c1e;border:2px solid #e3a008}.c.sp .n{color:#1c1c1e}.c.sp .p,.c.sp .p b{color:#1c1c1e}.c.sp .p{font-size:22px;font-variant-numeric:tabular-nums}.c.sp .p b{color:#8f1a12;font-size:17px}.c.sp .p s,.c.sp .m{color:#5c5546}.c.sp .p s{font-size:15px}
+.spl{font-size:13px;font-weight:700;line-height:20px;color:#6b3f00}.c.sp .t{overflow:hidden}.c.sp .tip span{color:#1c1c1e;background:#fff3c4;box-shadow:none}
+.c.sp .bs button{box-shadow:none}.c.sp button.ln{background:#067647;border:2px solid #fff}.c.sp button.x{background:none;border:1.5px solid #6b6455;color:#44403c}.c.sp:active{background:#ebc03a}.c.sp+.c:not(.sp){margin-top:20px}
 .c.gone{opacity:0;transform:translateX(-40px)}
 .c a{display:flex;gap:10px;align-items:center;flex:1;min-width:0;color:inherit;text-decoration:none}
 .c .ni,.c img{width:80px;height:80px;border-radius:12px;flex:none;background:var(--line)}.ph{position:relative;flex:none;height:80px}.ph .b{position:absolute;left:3px;bottom:3px;margin:0}.pi .b{bottom:auto;top:3px}.c .ni{display:grid;place-items:center}.c img{object-fit:cover;display:block}
@@ -143,10 +148,11 @@ function card(x) {
     const pic = src ? '<img src="' + esc(src) + '" loading="lazy" alt="" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'ni\'}))">' : '<div class="ni"></div>';
     const org = x.pimg && x.pe * 1000 > Date.now();   // 版主原圖還在（只放 3 小時）→ 點縮圖看原圖，不另外佔一顆按鈕
     const tip = prices(x), grp = x.who === 'LINE 群' || x.kw === 'LINE 群';
-    return '<div class="c' + (x.tip && x.p2 && yuan(x.tip) !== +x.p2 ? ' two1' : '') + '">' + (org ? '<button class="pi ph" data-u="' + esc(x.pimg) + '" aria-label="看原圖">' + pic + sc + '</button>' : '') + '<a href="' + href + '">' + (org ? '' : '<div class="ph">' + pic + sc + '</div>') +
-      '<div class="t"><div class="n">' + esc(x.name) + '</div>' +
-      (x.p ? '<div class="p"><b>' + z + '</b> $' + x.p.toLocaleString() + ' <s>$' + (x.o || 0).toLocaleString() + '</s></div>' : x.kw === 'Steam 限免' ? '<div class="p">PTT Steam 板限免，點開看怎麼領</div>' : tip ? '' : '<div class="p">LINE 社群分享的連結</div>') +   // 12-21 PTT Steam 限免也進清單
-      tip + '<div class="m">' + (grp ? 'LINE 社群' : esc(whoName(x.who))) + '・' + hm(x.t * 1000) + (grp || !x.kw || x.kw === 'Steam 限免' ? '' : '・' + esc(x.kw)) + '</div></div></a>' +
+    return '<div class="c' + (x.sp ? ' sp' : '') + (x.tip && x.p2 && yuan(x.tip) !== +x.p2 ? ' two1' : '') + '">' + (org ? '<button class="pi ph" data-u="' + esc(x.pimg) + '" aria-label="看原圖">' + pic + sc + '</button>' : '') + '<a href="' + href + '">' + (org ? '' : '<div class="ph">' + pic + sc + '</div>') +
+      '<div class="t">' + (x.sp ? '<div class="spl">★ 特別關注・' + esc(x.sp) + '</div>' : '') + '<div class="n">' + esc(x.name) + '</div>' +
+      (x.sp && x.p && x.net && x.net < x.p ? '<div class="p">到手 $' + x.net.toLocaleString() + '</div><div class="m">$' + x.p.toLocaleString() + ' 扣酷澎幣 $' + (x.p - x.net).toLocaleString() + '</div>' :
+       x.p ? '<div class="p">' + (z ? '<b>' + z + '</b> ' : '') + '$' + x.p.toLocaleString() + (x.o ? ' <s>$' + x.o.toLocaleString() + '</s>' : '') + '</div>' : x.kw === 'Steam 限免' ? '<div class="p">PTT Steam 板限免，點開看怎麼領</div>' : tip ? '' : '<div class="p">LINE 社群分享的連結</div>') +   // 12-21 PTT Steam 限免也進清單
+      tip + '<div class="m">' + (grp ? 'LINE 社群' : esc(whoName(x.who))) + '・' + hm(x.t * 1000) + (grp || x.sp || !x.kw || x.kw === 'Steam 限免' ? '' : '・' + esc(x.kw)) + '</div></div></a>' +
       // 12-18 使用者：喜歡的按「傳 LINE」就傳到 LINE 群，傳過的不再傳（Mac 那邊也會擋重複）
       // 12-19 使用者更正：社群的蝦皮等非酷澎連結也要能傳 LINE → 每樣都有按鈕
       '<div class="bs"><button class="ln" data-k="' + esc(x.k) + '"' + (x.ln || lined[x.k] ? ' disabled>✓ 已傳' : '>傳 LINE') + '</button><button class="x" data-k="' + esc(x.k) + '">略過</button></div></div>';
@@ -164,7 +170,7 @@ function renderErr(msg) {
 addEventListener('error', e => renderErr('畫面出錯：' + String(e.message || e).slice(0, 80)));
 function render() {
   if (!T) { $('list').innerHTML = '<p class="empty">請用 Mac 傳給你的連結打開一次（網址最後面有 #t=…），之後就會記住。</p>'; return; }
-  const items = (snap ? snap.items : []).filter(x => !removed[x.k] && !(pending && pending.k === x.k));
+  const items = (snap ? snap.items : []).filter(x => !removed[x.k] && !(pending && pending.k === x.k)).sort((a, b) => (b.sp ? 1 : 0) - (a.sp ? 1 : 0));   // 特別關注排最上面，其他照原本的時間
   $('sum').textContent = '';   // 12-10 使用者：「N 樣」不用寫
   $('clr').hidden = !items.length;   // 評審：沒東西時不顯示「全部清掉」，有東西時是淡色、按了要再確認
   if (snap) {
@@ -181,6 +187,7 @@ function render() {
   items.forEach(x => {
     let lab = '';
     try { lab = dayLabel(x.t); } catch (e) {}
+    if (x.sp) lab = last;   // 特別關注那一區不分日期
     if (lab !== last) { if (last || lab !== '今天') html += '<h2>' + lab + '</h2>'; last = lab; }   // 最上面就是今天的，不用寫
     try { html += card(x); }
     catch (e) {
@@ -539,7 +546,7 @@ $('clr').onclick = () => {
   confirmBar('清掉全部 ' + items.length + ' 樣？手機和 Mac 也會一起清', () => clearAll(items));
 };
 // 12-30 使用者「按全部清除，跳出來 widget 就是 0」：刪的當下就告訴 App 剩幾樣，圖示和小工具馬上換
-const tellCount = () => { try { if (window.CPL && CPL.shown) CPL.shown((snap ? snap.items : []).filter(x => !removed[x.k]).length); } catch (e) {} };
+const tellCount = () => { try { const l = (snap ? snap.items : []).filter(x => !removed[x.k]); if (window.CPL && CPL.shownSp) CPL.shownSp(l.length, l.filter(x => x.sp).length); else if (window.CPL && CPL.shown) CPL.shown(l.length); } catch (e) {} };
 async function clearAll(items) {
   flush();
   const all = items.map(x => [x.k, x.p]), parts = [];
