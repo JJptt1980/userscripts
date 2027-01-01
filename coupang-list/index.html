@@ -98,14 +98,18 @@ button,details.box{transition:transform .12s ease,box-shadow .12s ease}button:ac
 #toast{position:fixed;left:16px;right:16px;max-width:568px;margin:0 auto;bottom:calc(16px + env(safe-area-inset-bottom));background:rgba(29,29,31,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;border-radius:12px;padding:8px 8px 8px 16px;display:none;align-items:center;justify-content:space-between;gap:8px;font-size:15px}
 #toast button{border:0;background:none;color:#0a84ff;font:inherit;font-weight:600;min-height:44px;padding:0 8px}
 #toast button.danger{color:#ff453a}
-#nuke{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:24px}
+/* 01-01 使用者「核彈按鈕有夠醜」→ Muse 設計：厚實紅釉陶瓷大圓鍵坐在凹下去的底座裡，按下去會沉。厚度靠 --side 那層實心影，不要改成模糊影 */
+#nuke{--mask:rgb(40 48 64/38%);--ct:#f7f9fc;--cb:#e7ebf1;--cs:0 24px 60px rgb(30 40 60/35%),0 4px 14px rgb(30 40 60/18%),inset 0 1px 0 rgb(255 255 255/95%),inset 0 -1px 0 rgb(120 135 160/25%);--q:#1c2430;--qs:#5b6779;--st:#dfe5ee;--sb:#f2f5f9;--ss:inset 0 10px 22px rgb(70 85 110/38%),inset 0 -3px 6px rgb(255 255 255/90%),0 1px 0 rgb(255 255 255/80%);--r1:#ff7a6b;--r2:#e0262e;--r3:#b3121f;--r4:#7e0a16;--side:#6d0812;--sy:rgb(84 0 8/78%);--xt:#fff;--xb:#e9edf3;--xc:#39445a;--xs:0 6px 14px rgb(60 75 100/22%),inset 0 1px 0 #fff,inset 0 -2px 4px rgb(120 135 160/28%);
+position:fixed;inset:0;z-index:40;background:var(--mask);-webkit-backdrop-filter:blur(14px) saturate(1.1);backdrop-filter:blur(14px) saturate(1.1);display:flex;align-items:center;justify-content:center;padding:16px}
+@media (prefers-color-scheme:dark){#nuke{--mask:rgb(8 10 14/55%);--ct:#313743;--cb:#232832;--cs:0 24px 60px rgb(0 0 0/60%),0 4px 14px rgb(0 0 0/45%),inset 0 1px 0 rgb(255 255 255/14%),inset 0 -1px 0 rgb(0 0 0/50%);--q:#f2f5fa;--qs:#a7b2c4;--st:#171b22;--sb:#2a303b;--ss:inset 0 10px 22px rgb(0 0 0/75%),inset 0 -3px 6px rgb(255 255 255/8%),0 1px 0 rgb(255 255 255/7%);--r1:#f4635a;--r2:#c81e28;--r3:#9c101c;--r4:#5f0710;--side:#4d050d;--sy:rgb(56 0 6/82%);--xt:#3a414e;--xb:#2c323d;--xc:#e6ebf3;--xs:0 6px 14px rgb(0 0 0/45%),inset 0 1px 0 rgb(255 255 255/16%),inset 0 -2px 4px rgb(0 0 0/40%)}}
 #nuke[hidden]{display:none}
-#nuke .nb{display:grid;gap:24px;justify-items:center;text-align:center}
-#nmsg{font-size:17px;color:#f5f5f7;max-width:300px}
-#nyes{width:200px;height:200px;border-radius:50%;border:6px solid #ffd60a;background:radial-gradient(circle at 35% 30%,#ff6b5e,#d70015 60%,#8a000d);color:#fff;font:inherit;font-size:32px;font-weight:700;display:grid;place-content:center;gap:4px;box-shadow:0 0 0 6px #1c1c1e,0 12px 32px rgba(255,69,58,.5);transition:transform .15s}
-#nyes span{font-size:56px;line-height:1}
-#nyes:active{transform:scale(.94)}
-#nno{min-width:200px;min-height:64px;border:0;border-radius:16px;background:#3a3a3c;color:#f5f5f7;font:inherit;font-size:24px;font-weight:600}
+#nuke .nb{width:min(88vw,340px);padding:28px 24px 24px;border-radius:36px;text-align:center;background:linear-gradient(160deg,var(--ct),var(--cb));box-shadow:var(--cs);animation:nin .28s cubic-bezier(.2,1.4,.4,1)}@keyframes nin{from{transform:scale(.92);opacity:0}}
+#nmsg{font-size:21px;font-weight:700;line-height:1.35;color:var(--q);text-wrap:balance}#nsub{margin-top:6px;font-size:15px;line-height:1.45;color:var(--qs);text-wrap:balance}
+.nso{width:224px;height:224px;margin:24px auto 0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--st),var(--sb));box-shadow:var(--ss)}
+#nyes{width:192px;height:192px;padding:0;border:0;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transform:translateY(-10px);background:radial-gradient(ellipse 70% 50% at 34% 22%,rgb(255 255 255/20%),rgb(255 255 255/0) 75%),radial-gradient(circle at 36% 28%,var(--r1) 0%,var(--r2) 42%,var(--r3) 78%,var(--r4) 100%);box-shadow:0 12px 0 var(--side),0 22px 30px rgb(90 5 15/45%),inset 0 3px 6px rgb(255 255 255/45%),inset 0 -14px 24px rgb(80 0 10/50%),inset 0 0 0 2px rgb(255 190 170/18%);color:#fff7f2;font:inherit;font-size:30px;font-weight:700;line-height:1.25;letter-spacing:6px;text-indent:6px;text-shadow:0 2px 3px rgb(90 0 10/55%),0 -1px 0 rgb(255 255 255/25%);-webkit-tap-highlight-color:transparent}
+#nyes span{font-size:76px;line-height:.95;letter-spacing:0;text-indent:0;font-variant-emoji:text;color:var(--sy);text-shadow:0 1px 0 rgb(255 185 165/60%),0 -1px 2px rgb(60 0 8/45%)}
+#nyes:active{transform:translateY(-2px);filter:brightness(.94);box-shadow:0 3px 0 var(--side),0 8px 16px rgb(90 5 15/50%),inset 0 3px 6px rgb(255 255 255/30%),inset 0 -10px 20px rgb(80 0 10/55%),inset 0 0 0 2px rgb(255 190 170/14%)!important}
+#nno{width:200px;height:52px;margin-top:24px;border:0;border-radius:999px;background:linear-gradient(180deg,var(--xt),var(--xb));box-shadow:var(--xs);color:var(--xc);font:inherit;font-size:17px;font-weight:600;letter-spacing:2px}
 .empty{color:var(--sub);text-align:center;margin:0;display:grid;gap:16px;justify-items:center;align-content:center;font-size:15px;flex:1}
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}#list{flex:1;display:flex;flex-direction:column}
 .sk{background:var(--fl);border-radius:20px;box-shadow:var(--up);height:86px;margin-bottom:10px;position:relative;overflow:hidden}
@@ -126,7 +130,7 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}#list
 <button id="top">↑ 回到頂部</button>
 <main id="list"></main>
 <div id="appv"><button id="upd" hidden>檢查 App 更新</button></div>
-<div id="nuke" hidden><div class="nb"><div id="nmsg"></div><button id="nyes"><span>☢️</span>清掉</button><button id="nno">取消</button></div></div>
+<div id="nuke" hidden><div class="nb" role="alertdialog" aria-modal="true" aria-labelledby="nmsg"><div id="nmsg"></div><div id="nsub"></div><div class="nso"><button id="nyes"><span aria-hidden="true">☢︎</span>清掉</button></div><button id="nno">取消</button></div></div>
 <div id="toast"><span id="tmsg"></span><span><button id="undo">復原</button><button id="cno">取消</button><button id="cyes" class="danger">清掉</button></span></div>
 <script>
 // 酷澎清單網頁 App：Mac 統一發送者把整份清單貼到 ntfy 頻道「<同步頻道>-list」，這頁讀最新一份；
@@ -548,11 +552,11 @@ $('list').addEventListener('click', async e => {
 // 12-06 使用者：要一鍵清除。按一次變紅「再按一次清掉 N 樣」，3 秒內再按才清；送 {t:clear} 到同步頻道（跟手機腳本的「清空」一樣，分段送），手機和 Mac 一起清
 // 12-10 使用者：改成畫面正中間兩個大按鈕，「清掉」是大大的紅色核彈按鈕，下面「取消」
 function confirmBar(msg, yes) {
-  $('nmsg').textContent = msg; $('nuke').hidden = false;
+  const [q, sub] = msg.split(/(?<=？)/); $('nmsg').textContent = q; $('nsub').textContent = sub || ''; $('nuke').hidden = false;
   const close = () => { $('nuke').hidden = true; };
   $('nno').onclick = close;
   $('nuke').onclick = e => { if (e.target === $('nuke')) close(); };
-  $('nyes').onclick = () => { close(); yes(); };
+  $('nyes').onclick = () => { if (navigator.vibrate) navigator.vibrate(30); close(); yes(); };
 }
 $('clr').onclick = () => {
   const items = (snap ? snap.items : []).filter(x => !removed[x.k]);
